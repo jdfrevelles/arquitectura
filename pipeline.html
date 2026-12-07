@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0500e6">
+<title>Pipeline MIPS · visualizador</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#111;--mut:#666;--acc:#0500e6;--accp:#e6e5ff;--ok:#1a8f3c;--okp:#e2f5e8;--bad:#c62828;--badp:#fde7e7;--amb:#b26a00;--ambp:#fff3dc;--bor:#e0e0e8;--code:#14151f;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1016;--card:#1a1b24;--tx:#f0f0f4;--mut:#9a9aa8;--acc:#7b7cff;--accp:#262660;--ok:#4cd27a;--okp:#15351f;--bad:#ff6b6b;--badp:#3d1a1a;--amb:#ffbf47;--ambp:#3a2c10;--bor:#2c2d3a;--code:#0b0c12}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header b{font-size:17px}header select{flex:1;min-width:160px;font-size:15px;padding:7px 8px;border-radius:9px;border:0}
+main{max-width:1100px;margin:0 auto;padding:12px;display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){main{grid-template-columns:1fr 1.4fr}.full{grid-column:1/-1}}
+.card{background:var(--card);border:1px solid var(--bor);border-radius:14px;padding:12px}
+h2{font-size:14px;margin:0 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+p{margin:6px 0}.mut{color:var(--mut);font-size:14px}
+code{font-family:var(--mono);background:var(--accp);padding:1px 5px;border-radius:5px;font-size:14px}
+textarea{width:100%;min-height:200px;font:14px/1.55 var(--mono);background:var(--code);color:#e8e8f0;border:2px solid var(--acc);border-radius:10px;padding:10px;resize:vertical}
+.btn{border:0;border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600;background:var(--acc);color:#fff;margin-top:8px}
+.btn.sec{background:var(--accp);color:var(--acc)}
+.toggle{font-size:15px;display:flex;align-items:center;gap:8px;margin-top:8px}.toggle input{width:20px;height:20px}
+.kpi{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.kpi div{flex:1;min-width:90px;background:var(--accp);border-radius:10px;padding:8px 10px;text-align:center}
+.kpi b{display:block;font-size:24px}.kpi small{color:var(--mut)}
+.wrap{overflow-x:auto}
+table.pipe{border-collapse:separate;border-spacing:3px;font-family:var(--mono);font-size:13px}
+table.pipe th{color:var(--mut);font-weight:600;font-size:12px;padding:2px 4px;text-align:center}
+table.pipe th.ins{text-align:left;white-space:nowrap;color:var(--tx);font-family:var(--mono);padding-right:8px}
+table.pipe td{min-width:38px;height:30px;text-align:center;border-radius:6px;background:transparent;color:var(--mut)}
+td.IF{background:#dbe7ff;color:#123}td.ID{background:#d6f0ff;color:#123}td.EX{background:#ffe8c2;color:#321}td.MEM{background:#ffd6d6;color:#311}td.WB{background:#d9f5df;color:#132}
+td.bub{background:var(--badp);color:var(--bad);font-weight:700}
+td.cur{outline:3px solid var(--acc)}
+@media(prefers-color-scheme:dark){td.IF{background:#1f3a66;color:#dfe}td.ID{background:#1b4a5e;color:#dfe}td.EX{background:#5a4318;color:#fed}td.MEM{background:#5e2626;color:#fdd}td.WB{background:#1f4d2a;color:#dfd}}
+.leyenda{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:13px}.leyenda span{padding:3px 8px;border-radius:6px}
+.motivos div{font-size:14px;padding:4px 0;border-bottom:1px dashed var(--bor)}.motivos b{color:var(--bad)}.motivos i{color:var(--ok);font-style:normal}
+.err{background:var(--badp);color:var(--bad);padding:8px 10px;border-radius:8px;margin-top:8px;font-size:14px}
+.hidden{display:none}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<header><b>Pipeline MIPS</b><select id="sel"></select></header>
+<main>
+<section class="card">
+  <h2>Código</h2>
+  <p class="mut" id="desc"></p>
+  <textarea id="ta" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+  <div class="ctrl"><button class="btn" id="btnRun">Simular</button><label class="toggle"><input type="checkbox" id="fwd" checked> forwarding (bypass)</label></div>
+  <div class="err hidden" id="err"></div>
+  <div class="kpi"><div><b id="kTotal">–</b><small>ciclos</small></div><div><b id="kStalls">–</b><small>paradas</small></div><div><b id="kCPI">–</b><small>CPI</small></div><div><b id="kIdeal">–</b><small>ciclos sin paradas</small></div></div>
+</section>
+<section class="card">
+  <h2>Diagrama multiciclo <span class="mut" style="text-transform:none;letter-spacing:0">(toca una columna para ver ese ciclo)</span></h2>
+  <div class="wrap" id="diag"></div>
+  <div class="leyenda"><span class="IF" style="background:#dbe7ff;color:#123">IF</span><span style="background:#d6f0ff;color:#123">ID</span><span style="background:#ffe8c2;color:#321">EX</span><span style="background:#ffd6d6;color:#311">MEM</span><span style="background:#d9f5df;color:#132">WB</span><span style="background:var(--badp);color:var(--bad)">• parada</span></div>
+  <div id="ciclo" class="mut" style="margin-top:8px"></div>
+</section>
+<section class="card full">
+  <h2>Dependencias y paradas</h2>
+  <div class="motivos" id="motivos"></div>
+  <p class="mut">Reglas de clase: el banco de registros escribe en la primera mitad del ciclo y lee en la segunda. Sin forwarding, el consumidor espera en ID al WB del productor. Con forwarding, el resultado de la ALU se adelanta de EX a EX (0 paradas) y el de un <code>lw</code> sale de MEM (<b>load-use</b>: 1 parada). Los saltos no generan paradas aquí (se estudian aparte).</p>
+</section>
+</main>
+<script>/* Simulador MIPS mínimo para el material del Tema 3 (sin dependencias; Node y navegador).
+   Cubre el subconjunto de las diapositivas: aritmética, inmediatos, shifts, lw/sw, saltos, slt*, jal/jr, lui/ori,
+   pseudoinstrucciones (li, la, move, blt, bgt, ble, bge) y syscalls 1 (print int), 4 (print string), 10 (exit).
+   API: MIPS.assemble(texto) -> programa; MIPS.run(programa, opciones) -> {trace, regs, mem, out, error}
+        MIPS.encode(instrTexto) -> {hex, bits, campos} para instrucciones reales (R/I/J). */
+(function (root) {
+  "use strict";
+  var REG_NAMES = ["zero", "at", "v0", "v1", "a0", "a1", "a2", "a3", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7",
+    "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "t8", "t9", "k0", "k1", "gp", "sp", "fp", "ra"];
+  var REG_NUM = {};
+  REG_NAMES.forEach(function (n, i) { REG_NUM["$" + n] = i; REG_NUM["$" + i] = i; });
+  REG_NUM["$s8"] = 30;
+
+  var TEXT_BASE = 0x00400000, DATA_BASE = 0x10010000, GP_INIT = 0x10008000, SP_INIT = 0x7fffeffc;
+
+  // op/funct según el repertorio MIPS32 (las diapositivas usan "special"=0, add=32, lw=35, sw=43, beq=4, bne=5, j=2, addi=8)
+  var R = { add: 32, addu: 33, sub: 34, subu: 35, and: 36, or: 37, xor: 38, nor: 39, slt: 42, sltu: 43, sll: 0, srl: 2, sra: 3, jr: 8, syscall: 12 };
+  var I = { addi: 8, addiu: 9, andi: 12, ori: 13, xori: 14, slti: 10, sltiu: 11, lui: 15, lw: 35, sw: 43, beq: 4, bne: 5 };
+  var J = { j: 2, jal: 3 };
+  var PSEUDO = { li: 1, la: 1, move: 1, blt: 1, bgt: 1, ble: 1, bge: 1, nop: 1, b: 1, mul: 1 };
+
+  function regNum(tok) {
+    if (!(tok in REG_NUM)) throw new Error("Registro desconocido: " + tok);
+    return REG_NUM[tok];
+  }
+  function regName(i) { return "$" + REG_NAMES[i]; }
+  function parseInt32(tok, labels) {
+    tok = String(tok).trim();
+    if (labels && tok in labels) return labels[tok];
+    var m = /^(-?)0x([0-9a-f]+)$/i.exec(tok);
+    if (m) { var v = parseInt(m[2], 16) | 0; return m[1] ? -v : v; }
+    if (/^-?\d+$/.test(tok)) return parseInt(tok, 10) | 0;
+    throw new Error("Número o etiqueta desconocidos: " + tok);
+  }
+  function toHex(n) { return "0x" + ("00000000" + (n >>> 0).toString(16)).slice(-8); }
+  function bits(n, w) { return ("0".repeat(w) + (n >>> 0).toString(2)).slice(-w); }
+
+  // ---------------------------------------------------------------- ensamblador
+  function splitOps(s) {
+    // "rt, off(rs)" -> ["rt","off(rs)"]; respeta cadenas
+    var out = [], cur = "", q = false;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (c === '"') q = !q;
+      if (c === "," && !q) { out.push(cur.trim()); cur = ""; } else cur += c;
+    }
+    if (cur.trim() !== "") out.push(cur.trim());
+    return out;
+  }
+  function unescapeStr(s) { return s.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\"); }
+
+  function assemble(src) {
+    var lines = src.split(/\r?\n/);
+    var instrs = [], labels = {}, data = [], dataAddr = DATA_BASE, seg = "text", errors = [];
+    var pendingLabels = [];
+    for (var ln = 0; ln < lines.length; ln++) {
+      var raw = lines[ln], s = raw.replace(/#.*$/, "").trim();
+      if (!s) continue;
+      // etiquetas (puede haber varias)
+      var m;
+      while ((m = /^([A-Za-z_][\w]*)\s*:\s*/.exec(s))) {
+        pendingLabels.push(m[1]);
+        s = s.slice(m[0].length);
+      }
+      if (!s) continue;
+      if (s[0] === ".") {
+        var dm = /^(\.\w+)\s*(.*)$/.exec(s), dir = dm[1], rest = dm[2];
+        if (dir === ".text") { seg = "text"; }
+        else if (dir === ".data") { seg = "data"; }
+        else if (dir === ".globl" || dir === ".global") { /* ignorar */ }
+        else if (dir === ".word") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          splitOps(rest).forEach(function (t) { data.push({ addr: dataAddr, val: parseInt32(t) }); dataAddr += 4; });
+        } else if (dir === ".space") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          dataAddr += parseInt32(rest);
+        } else if (dir === ".asciiz" || dir === ".ascii") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          var str = unescapeStr(rest.trim().replace(/^"|"$/g, "")) + (dir === ".asciiz" ? "\0" : "");
+          for (var k = 0; k < str.length; k++) data.push({ addr: dataAddr++, val: str.charCodeAt(k) & 255, byte: true });
+          while (dataAddr % 4) dataAddr++;
+        } else errors.push("Línea " + (ln + 1) + ": directiva no soportada " + dir);
+        continue;
+      }
+      if (seg !== "text") { errors.push("Línea " + (ln + 1) + ": instrucción fuera de .text"); continue; }
+      var im = /^(\w+)\s*(.*)$/.exec(s);
+      var op = im[1].toLowerCase(), ops = splitOps(im[2]);
+      var addr = TEXT_BASE + instrs.length * 4;
+      pendingLabels.forEach(function (l) { labels[l] = addr; }); pendingLabels = [];
+      instrs.push({ op: op, ops: ops, line: ln, addr: addr, text: s.replace(/\s+/g, " ") });
+    }
+    pendingLabels.forEach(function (l) { labels[l] = TEXT_BASE + instrs.length * 4; });
+    // validación de operandos
+    instrs.forEach(function (ins) {
+      try { decode(ins, labels); } catch (e) { errors.push("Línea " + (ins.line + 1) + ": " + e.message); }
+    });
+    return { instrs: instrs, labels: labels, data: data, errors: errors, src: src, lines: lines };
+  }
+
+  function memOperand(tok) {
+    var m = /^(-?\w*)\s*\(\s*(\$\w+)\s*\)$/.exec(tok);
+    if (!m) throw new Error("Operando de memoria mal formado: " + tok);
+    return { off: m[1] === "" ? "0" : m[1], base: regNum(m[2]) };
+  }
+
+  // Devuelve una forma normalizada {op, rd, rs, rt, imm, target, kind}
+  function decode(ins, labels) {
+    var op = ins.op, o = ins.ops, d = { op: op };
+    function need(n) { if (o.length !== n) throw new Error(op + " necesita " + n + " operandos"); }
+    if (op in R) {
+      if (op === "sll" || op === "srl" || op === "sra") { need(3); d.rd = regNum(o[0]); d.rt = regNum(o[1]); d.shamt = parseInt32(o[2]); d.kind = "R"; }
+      else if (op === "jr") { need(1); d.rs = regNum(o[0]); d.kind = "R"; }
+      else if (op === "syscall") { d.kind = "R"; }
+      else { need(3); d.rd = regNum(o[0]); d.rs = regNum(o[1]); d.rt = regNum(o[2]); d.kind = "R"; }
+    } else if (op in I) {
+      d.kind = "I";
+      if (op === "lw" || op === "sw") { need(2); d.rt = regNum(o[0]); var mo = memOperand(o[1]); d.rs = mo.base; d.imm = parseInt32(mo.off, labels); }
+      else if (op === "lui") { need(2); d.rt = regNum(o[0]); d.imm = parseInt32(o[1]); }
+      else if (op === "beq" || op === "bne") { need(3); d.rs = regNum(o[0]); d.rt = regNum(o[1]); d.target = o[2]; if (!(o[2] in labels)) throw new Error("Etiqueta desconocida: " + o[2]); d.imm = ((labels[o[2]] - (ins.addr + 4)) / 4) | 0; }
+      else { need(3); d.rt = regNum(o[0]); d.rs = regNum(o[1]); d.imm = parseInt32(o[2], labels); }
+    } else if (op in J) {
+      need(1); d.kind = "J"; d.target = o[0]; if (!(o[0] in labels)) throw new Error("Etiqueta desconocida: " + o[0]); d.addr = labels[o[0]];
+    } else if (op in PSEUDO) {
+      d.kind = "P";
+      if (op === "li") { need(2); d.rt = regNum(o[0]); d.imm = parseInt32(o[1], labels); }
+      else if (op === "la") { need(2); d.rt = regNum(o[0]); if (!(o[1] in labels)) throw new Error("Etiqueta desconocida: " + o[1]); d.imm = labels[o[1]]; }
+      else if (op === "move") { need(2); d.rd = regNum(o[0]); d.rs = regNum(o[1]); }
+      else if (op === "mul") { need(3); d.rd = regNum(o[0]); d.rs = regNum(o[1]); d.rt = regNum(o[2]); }
+      else if (op === "nop") { }
+      else if (op === "b") { need(1); d.target = o[0]; if (!(o[0] in labels)) throw new Error("Etiqueta desconocida: " + o[0]); d.addr = labels[o[0]]; }
+      else { need(3); d.rs = regNum(o[0]); d.rt = regNum(o[1]); d.target = o[2]; if (!(o[2] in labels)) throw new Error("Etiqueta desconocida: " + o[2]); d.addr = labels[o[2]]; }
+    } else throw new Error("Instrucción no soportada: " + op);
+    return d;
+  }
+
+  // ---------------------------------------------------------------- código máquina (instrucciones reales)
+  function encode(text, labels, addr) {
+    labels = labels || {}; addr = addr || TEXT_BASE;
+    var s = text.replace(/#.*$/, "").trim(), im = /^(\w+)\s*(.*)$/.exec(s);
+    var ins = { op: im[1].toLowerCase(), ops: splitOps(im[2]), addr: addr };
+    var d = decode(ins, labels);
+    var campos, word;
+    if (d.kind === "R") {
+      var rs = d.rs || 0, rt = d.rt || 0, rd = d.rd || 0, sh = d.shamt || 0;
+      campos = [["op", 0, 6], ["rs", rs, 5], ["rt", rt, 5], ["rd", rd, 5], ["shamt", sh, 5], ["funct", R[d.op], 6]];
+    } else if (d.kind === "I") {
+      campos = [["op", I[d.op], 6], ["rs", d.rs || 0, 5], ["rt", d.rt, 5], ["imm", d.imm & 0xffff, 16]];
+    } else if (d.kind === "J") {
+      campos = [["op", J[d.op], 6], ["addr", (d.addr >>> 2) & 0x3ffffff, 26]];
+    } else throw new Error("La pseudoinstrucción " + d.op + " no tiene código máquina directo");
+    word = 0;
+    campos.forEach(function (c) { word = ((word << c[2]) | (c[1] & ((1 << c[2]) - 1))) >>> 0; });
+    return { hex: toHex(word), word: word, bits: bits(word, 32), campos: campos.map(function (c) { return { nombre: c[0], valor: c[1], bits: bits(c[1], c[2]) }; }), kind: d.kind };
+  }
+
+  function disassemble(word) {
+    word = word >>> 0;
+    var op = word >>> 26, rs = (word >>> 21) & 31, rt = (word >>> 16) & 31, rd = (word >>> 11) & 31, sh = (word >>> 6) & 31, fn = word & 63;
+    var imm = (word & 0xffff), simm = (imm << 16) >> 16;
+    function rname(k, v) { for (var n in k) if (k[n] === v) return n; return null; }
+    if (op === 0) {
+      var f = rname(R, fn); if (!f) return null;
+      if (f === "sll" || f === "srl" || f === "sra") return f + " " + regName(rd) + ", " + regName(rt) + ", " + sh;
+      if (f === "jr") return "jr " + regName(rs);
+      if (f === "syscall") return "syscall";
+      return f + " " + regName(rd) + ", " + regName(rs) + ", " + regName(rt);
+    }
+    var i = rname(I, op);
+    if (i) {
+      if (i === "lw" || i === "sw") return i + " " + regName(rt) + ", " + simm + "(" + regName(rs) + ")";
+      if (i === "lui") return "lui " + regName(rt) + ", " + imm;
+      if (i === "beq" || i === "bne") return i + " " + regName(rs) + ", " + regName(rt) + ", " + simm;
+      return i + " " + regName(rt) + ", " + regName(rs) + ", " + simm;
+    }
+    var j = rname(J, op);
+    if (j) return j + " " + toHex((word & 0x3ffffff) << 2);
+    return null;
+  }
+
+  // ---------------------------------------------------------------- ejecución
+  function run(prog, opt) {
+    opt = opt || {};
+    var maxSteps = opt.maxSteps || 5000, regs = new Int32Array(32), mem = {}, out = "", trace = [], error = null;
+    regs[28] = GP_INIT; regs[29] = SP_INIT;
+    if (opt.regs) for (var r in opt.regs) regs[regNum(r)] = opt.regs[r] | 0;
+    if (opt.mem) for (var a in opt.mem) mem[a | 0] = opt.mem[a] | 0;
+    prog.data.forEach(function (dd) {
+      if (dd.byte) { var wa = dd.addr & ~3, shift = (3 - (dd.addr & 3)) * 8; mem[wa] = ((mem[wa] || 0) & ~(255 << shift)) | (dd.val << shift); } // big endian
+      else mem[dd.addr] = dd.val;
+    });
+    var byAddr = {}; prog.instrs.forEach(function (ins) { byAddr[ins.addr] = ins; });
+    var pc = prog.labels.main !== undefined ? prog.labels.main : TEXT_BASE, steps = 0, halted = false;
+    function rdWord(addr) {
+      if (addr & 3) throw new Error("Dirección no alineada: " + toHex(addr));
+      return addr in mem ? mem[addr] : 0;
+    }
+    function readStr(addr) { var s = ""; for (var k = 0; k < 10000; k++) { var w = rdWord((addr + k) & ~3), b = (w >>> ((3 - ((addr + k) & 3)) * 8)) & 255; if (!b) break; s += String.fromCharCode(b); } return s; }
+    try {
+      while (!halted && steps < maxSteps) {
+        var ins = byAddr[pc];
+        if (!ins) { if (pc === TEXT_BASE + prog.instrs.length * 4) break; throw new Error("PC fuera del programa: " + toHex(pc)); }
+        var d = decode(ins, prog.labels), next = pc + 4, chg = {}, memChg = null, printed = "";
+        function setr(i, v) { if (i === 0) return; v = v | 0; chg[regName(i)] = v; regs[i] = v; }  // se anota toda escritura, cambie o no
+        switch (d.op) {
+          case "add": case "addu": setr(d.rd, regs[d.rs] + regs[d.rt]); break;
+          case "sub": case "subu": setr(d.rd, regs[d.rs] - regs[d.rt]); break;
+          case "and": setr(d.rd, regs[d.rs] & regs[d.rt]); break;
+          case "or": setr(d.rd, regs[d.rs] | regs[d.rt]); break;
+          case "xor": setr(d.rd, regs[d.rs] ^ regs[d.rt]); break;
+          case "nor": setr(d.rd, ~(regs[d.rs] | regs[d.rt])); break;
+          case "slt": setr(d.rd, regs[d.rs] < regs[d.rt] ? 1 : 0); break;
+          case "sltu": setr(d.rd, (regs[d.rs] >>> 0) < (regs[d.rt] >>> 0) ? 1 : 0); break;
+          case "sll": setr(d.rd, regs[d.rt] << d.shamt); break;
+          case "srl": setr(d.rd, regs[d.rt] >>> d.shamt); break;
+          case "sra": setr(d.rd, regs[d.rt] >> d.shamt); break;
+          case "addi": case "addiu": setr(d.rt, regs[d.rs] + d.imm); break;
+          case "andi": setr(d.rt, regs[d.rs] & (d.imm & 0xffff)); break;
+          case "ori": setr(d.rt, regs[d.rs] | (d.imm & 0xffff)); break;
+          case "xori": setr(d.rt, regs[d.rs] ^ (d.imm & 0xffff)); break;
+          case "slti": setr(d.rt, regs[d.rs] < d.imm ? 1 : 0); break;
+          case "sltiu": setr(d.rt, (regs[d.rs] >>> 0) < (d.imm >>> 0) ? 1 : 0); break;
+          case "lui": setr(d.rt, d.imm << 16); break;
+          case "lw": setr(d.rt, rdWord(regs[d.rs] + d.imm)); break;
+          case "sw": { var ad = regs[d.rs] + d.imm; if (ad & 3) throw new Error("Dirección no alineada: " + toHex(ad)); mem[ad] = regs[d.rt]; memChg = { addr: ad, val: regs[d.rt] }; break; }
+          case "beq": if (regs[d.rs] === regs[d.rt]) next = prog.labels[d.target]; break;
+          case "bne": if (regs[d.rs] !== regs[d.rt]) next = prog.labels[d.target]; break;
+          case "j": case "b": next = d.addr; break;
+          case "jal": setr(31, pc + 4); next = d.addr; break;
+          case "jr": next = regs[d.rs]; break;
+          case "li": case "la": setr(d.rt, d.imm); break;
+          case "move": setr(d.rd, regs[d.rs]); break;
+          case "mul": setr(d.rd, Math.imul(regs[d.rs], regs[d.rt])); break;
+          case "nop": break;
+          case "blt": if (regs[d.rs] < regs[d.rt]) next = d.addr; break;
+          case "bgt": if (regs[d.rs] > regs[d.rt]) next = d.addr; break;
+          case "ble": if (regs[d.rs] <= regs[d.rt]) next = d.addr; break;
+          case "bge": if (regs[d.rs] >= regs[d.rt]) next = d.addr; break;
+          case "syscall":
+            if (regs[2] === 1) printed = String(regs[4]);
+            else if (regs[2] === 4) printed = readStr(regs[4]);
+            else if (regs[2] === 11) printed = String.fromCharCode(regs[4] & 255);
+            else if (regs[2] === 10) halted = true;
+            else throw new Error("syscall " + regs[2] + " no soportada");
+            out += printed; break;
+          default: throw new Error("Instrucción no soportada: " + d.op);
+        }
+        trace.push({ n: steps, pc: pc, line: ins.line, text: ins.text, op: d.op, chg: chg, mem: memChg, out: printed, next: next, taken: next !== pc + 4, regs: opt.fullRegs ? Array.from(regs) : undefined });
+        pc = next; steps++;
+      }
+      if (steps >= maxSteps) error = "Límite de pasos alcanzado (" + maxSteps + "): ¿bucle infinito?";
+    } catch (e) { error = e.message + " (línea " + (byAddr[pc] ? byAddr[pc].line + 1 : "?") + ")"; }
+    var regsObj = {}; for (var i = 0; i < 32; i++) regsObj[regName(i)] = regs[i];
+    return { trace: trace, regs: regsObj, regsArr: Array.from(regs), mem: mem, out: out, error: error, steps: steps, halted: halted };
+  }
+
+  // ---------------------------------------------------------------- qué significa cada mnemónico
+  var MNEMONICOS = {
+    add: ["add", "sumar", "rd, rs, rt", "rd ← rs + rt. Suma dos registros (con signo; avisa si desborda).", "R"],
+    addu: ["add unsigned", "sumar sin comprobar desbordamiento", "rd, rs, rt", "rd ← rs + rt. Igual que add, pero nunca lanza excepción.", "R"],
+    sub: ["subtract", "restar", "rd, rs, rt", "rd ← rs − rt. El orden importa: primero el minuendo.", "R"],
+    subu: ["subtract unsigned", "restar sin comprobar desbordamiento", "rd, rs, rt", "rd ← rs − rt.", "R"],
+    mul: ["multiply", "multiplicar", "rd, rs, rt", "rd ← rs × rt (32 bits bajos del producto).", "R"],
+    and: ["and", "Y lógico bit a bit", "rd, rs, rt", "Cada bit del resultado es 1 solo si lo es en los dos operandos.", "R"],
+    or: ["or", "O lógico bit a bit", "rd, rs, rt", "Cada bit es 1 si lo es en alguno de los dos.", "R"],
+    xor: ["exclusive or", "O exclusivo bit a bit", "rd, rs, rt", "Cada bit es 1 si los dos bits son distintos.", "R"],
+    nor: ["not or", "NO-O bit a bit", "rd, rs, rt", "Lo contrario de or; nor con $zero es la negación.", "R"],
+    slt: ["set on less than", "poner a 1 si es menor que", "rd, rs, rt", "rd ← 1 si rs < rt (con signo), si no 0. La comparación queda en un registro.", "R"],
+    sltu: ["set on less than unsigned", "poner a 1 si es menor, sin signo", "rd, rs, rt", "Igual que slt, pero interpreta los bits como números sin signo.", "R"],
+    slti: ["set on less than immediate", "poner a 1 si es menor que una constante", "rt, rs, const", "rt ← 1 si rs < const, si no 0.", "I"],
+    sltiu: ["set on less than immediate unsigned", "menor que una constante, sin signo", "rt, rs, const", "rt ← 1 si rs < const sin signo.", "I"],
+    sll: ["shift left logical", "desplazar a la izquierda (lógico)", "rd, rt, cantidad", "Mueve los bits a la izquierda y mete ceros: multiplica por 2^cantidad.", "R"],
+    srl: ["shift right logical", "desplazar a la derecha (lógico)", "rd, rt, cantidad", "Mueve los bits a la derecha y mete ceros: divide sin signo por 2^cantidad.", "R"],
+    sra: ["shift right arithmetic", "desplazar a la derecha (aritmético)", "rd, rt, cantidad", "Mueve a la derecha copiando el bit de signo: divide con signo por 2^cantidad.", "R"],
+    addi: ["add immediate", "sumar una constante", "rt, rs, const", "rt ← rs + const (16 bits con signo). No existe subi: se suma un negativo.", "I"],
+    addiu: ["add immediate unsigned", "sumar una constante sin comprobar desbordamiento", "rt, rs, const", "rt ← rs + const.", "I"],
+    andi: ["and immediate", "Y lógico con una constante", "rt, rs, const", "rt ← rs AND const.", "I"],
+    ori: ["or immediate", "O lógico con una constante", "rt, rs, const", "rt ← rs OR const. Con lui, rellena los 16 bits bajos.", "I"],
+    xori: ["exclusive or immediate", "O exclusivo con una constante", "rt, rs, const", "rt ← rs XOR const.", "I"],
+    lui: ["load upper immediate", "cargar la constante en la parte alta", "rt, const", "Pone const en los 16 bits altos de rt y ceros en los bajos.", "I"],
+    lw: ["load word", "cargar una palabra de memoria", "rt, desplazamiento(rs)", "rt ← mem[rs + desplazamiento]. Trae 4 bytes de memoria a un registro.", "I"],
+    sw: ["store word", "guardar una palabra en memoria", "rt, desplazamiento(rs)", "mem[rs + desplazamiento] ← rt. Lleva el registro a memoria (rt es fuente).", "I"],
+    beq: ["branch if equal", "saltar si son iguales", "rs, rt, etiqueta", "Si rs == rt, la siguiente instrucción es la de la etiqueta; si no, sigue.", "I"],
+    bne: ["branch if not equal", "saltar si son distintos", "rs, rt, etiqueta", "Si rs ≠ rt, salta a la etiqueta; si no, sigue.", "I"],
+    blt: ["branch if less than", "saltar si es menor", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rs, rt + bne $at, $zero, etiqueta.", "pseudo"],
+    bgt: ["branch if greater than", "saltar si es mayor", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rt, rs + bne.", "pseudo"],
+    ble: ["branch if less or equal", "saltar si es menor o igual", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rt, rs + beq.", "pseudo"],
+    bge: ["branch if greater or equal", "saltar si es mayor o igual", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rs, rt + beq.", "pseudo"],
+    j: ["jump", "saltar", "etiqueta", "Salta siempre a la etiqueta (26 bits de dirección).", "J"],
+    jal: ["jump and link", "saltar y enlazar (llamar a una función)", "etiqueta", "Guarda en $ra la dirección de la instrucción siguiente y salta.", "J"],
+    jr: ["jump register", "saltar a la dirección de un registro", "rs", "PC ← rs. Con $ra, vuelve de una función.", "R"],
+    li: ["load immediate", "cargar una constante", "rt, const", "Pseudoinstrucción: addi con $zero, o lui + ori si no cabe en 16 bits.", "pseudo"],
+    la: ["load address", "cargar la dirección de una etiqueta", "rt, etiqueta", "Pseudoinstrucción: lui + ori con la dirección.", "pseudo"],
+    move: ["move", "copiar un registro", "rd, rs", "Pseudoinstrucción: add rd, $zero, rs.", "pseudo"],
+    nop: ["no operation", "no hacer nada", "", "Es sll $zero, $zero, 0: todos los bits a cero.", "R"],
+    syscall: ["system call", "llamada al sistema", "", "Pide un servicio: el número va en $v0 (1 imprime entero, 4 cadena, 10 termina) y el dato en $a0.", "R"],
+    b: ["branch", "saltar", "etiqueta", "Pseudoinstrucción: beq $zero, $zero, etiqueta.", "pseudo"]
+  };
+  function mnemonico(op) { var m = MNEMONICOS[op]; return m ? { op: op, nombre: m[0], es: m[1], formato: m[2], que: m[3], tipo: m[4] } : null; }
+
+  // ---------------------------------------------------------------- explicación didáctica de un paso (en español)
+  function explain(ins, labels, regsAntes, t) {
+    var d = decode(ins, labels), R = function (i) { return regName(i); }, v = function (i) { return regsAntes[i]; };
+    var res = t && t.chg ? t.chg[R(d.rd !== undefined ? d.rd : d.rt)] : undefined;
+    function eq(txt) { return txt + (res !== undefined ? " = " + res : ""); }
+    switch (d.op) {
+      case "add": case "addu": return eq(R(d.rd) + " ← " + R(d.rs) + " + " + R(d.rt) + " = " + v(d.rs) + " + " + v(d.rt));
+      case "sub": case "subu": return eq(R(d.rd) + " ← " + R(d.rs) + " − " + R(d.rt) + " = " + v(d.rs) + " − " + v(d.rt));
+      case "mul": return eq(R(d.rd) + " ← " + R(d.rs) + " × " + R(d.rt) + " = " + v(d.rs) + " × " + v(d.rt));
+      case "and": case "or": case "xor": case "nor": return eq(R(d.rd) + " ← " + R(d.rs) + " " + d.op.toUpperCase() + " " + R(d.rt) + " (bit a bit)");
+      case "slt": return R(d.rd) + " ← (" + v(d.rs) + " < " + v(d.rt) + ") = " + (v(d.rs) < v(d.rt) ? "1 (cierto)" : "0 (falso)");
+      case "sltu": return R(d.rd) + " ← (" + (v(d.rs) >>> 0) + " < " + (v(d.rt) >>> 0) + " sin signo) = " + ((v(d.rs) >>> 0) < (v(d.rt) >>> 0) ? "1" : "0");
+      case "slti": return R(d.rt) + " ← (" + v(d.rs) + " < " + d.imm + ") = " + (v(d.rs) < d.imm ? "1 (cierto)" : "0 (falso)");
+      case "sltiu": return R(d.rt) + " ← (" + (v(d.rs) >>> 0) + " < " + (d.imm >>> 0) + " sin signo)";
+      case "sll": return eq(R(d.rd) + " ← " + R(d.rt) + " << " + d.shamt + "  (" + v(d.rt) + " × 2^" + d.shamt + ")");
+      case "srl": return eq(R(d.rd) + " ← " + R(d.rt) + " >> " + d.shamt + " lógico (entran ceros)");
+      case "sra": return eq(R(d.rd) + " ← " + R(d.rt) + " >> " + d.shamt + " aritmético (conserva el signo; " + v(d.rt) + " ÷ 2^" + d.shamt + ")");
+      case "addi": case "addiu": return eq(R(d.rt) + " ← " + R(d.rs) + " + " + d.imm + " = " + v(d.rs) + " + " + d.imm);
+      case "andi": case "ori": case "xori": return eq(R(d.rt) + " ← " + R(d.rs) + " " + d.op.slice(0, -1).toUpperCase() + " " + d.imm);
+      case "lui": return eq(R(d.rt) + " ← " + d.imm + " en los 16 bits altos (" + d.imm + " × 65536)");
+      case "lw": return eq(R(d.rt) + " ← mem[" + R(d.rs) + " + " + d.imm + "] = mem[" + (v(d.rs) + d.imm) + "]");
+      case "sw": return "mem[" + R(d.rs) + " + " + d.imm + "] = mem[" + (v(d.rs) + d.imm) + "] ← " + R(d.rt) + " = " + v(d.rt);
+      case "beq": return "¿" + R(d.rs) + " == " + R(d.rt) + "?  " + v(d.rs) + " == " + v(d.rt) + " → " + (v(d.rs) === v(d.rt) ? "sí: salta a " + d.target : "no: sigue");
+      case "bne": return "¿" + R(d.rs) + " ≠ " + R(d.rt) + "?  " + v(d.rs) + " ≠ " + v(d.rt) + " → " + (v(d.rs) !== v(d.rt) ? "sí: salta a " + d.target : "no: sigue");
+      case "blt": case "bgt": case "ble": case "bge": {
+        var sym = { blt: "<", bgt: ">", ble: "≤", bge: "≥" }[d.op], ok = { blt: v(d.rs) < v(d.rt), bgt: v(d.rs) > v(d.rt), ble: v(d.rs) <= v(d.rt), bge: v(d.rs) >= v(d.rt) }[d.op];
+        return "¿" + R(d.rs) + " " + sym + " " + R(d.rt) + "?  " + v(d.rs) + " " + sym + " " + v(d.rt) + " → " + (ok ? "sí: salta a " + d.target : "no: sigue") + "  (pseudoinstrucción: slt + bne/beq)";
+      }
+      case "j": case "b": return "salta siempre a " + d.target;
+      case "jal": return "$ra ← " + toHex(ins.addr + 4) + " (dirección de vuelta) y salta a " + d.target;
+      case "jr": return "salta a la dirección guardada en " + R(d.rs) + " = " + toHex(v(d.rs));
+      case "li": return R(d.rt) + " ← " + d.imm + " (pseudoinstrucción: addi/lui+ori)";
+      case "la": return R(d.rt) + " ← dirección de la etiqueta = " + toHex(d.imm);
+      case "move": return R(d.rd) + " ← " + R(d.rs) + " = " + v(d.rs) + " (pseudoinstrucción: add con $zero)";
+      case "nop": return "no hace nada";
+      case "syscall": { var c = v(2); return "llamada al sistema nº " + c + ": " + ({ 1: "imprime el entero de $a0 = " + v(4), 4: "imprime la cadena de $a0", 10: "termina el programa", 11: "imprime el carácter de $a0", 5: "lee un entero" }[c] || "?"); }
+    }
+    return ins.text;
+  }
+
+  var MIPS = { assemble: assemble, run: run, encode: encode, disassemble: disassemble, decode: decode, explain: explain, mnemonico: mnemonico, MNEMONICOS: MNEMONICOS, regNum: regNum, regName: regName,
+    toHex: toHex, bits: bits, REG_NAMES: REG_NAMES, TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT };
+  if (typeof module !== "undefined" && module.exports) module.exports = MIPS; else root.MIPS = MIPS;
+})(typeof window !== "undefined" ? window : this);
+</script>
+<script>/* Simulador del pipeline MIPS de 5 etapas (IF ID EX MEM WB) para el tema 4. Sin dependencias; Node y navegador (necesita MIPS de mips.js).
+   PIPELINE.simular(texto, {forwarding: bool}) -> {instrs: [{text, regsLee, regEscribe, esLoad, ciclos: {IF, ID, EX, MEM, WB}, stalls, motivo, fwd: [...]}], total, stalls}
+   Reglas (las de clase, Patterson & Hennessy):
+   - Banco de registros: escribe en la primera mitad del ciclo y lee en la segunda → un consumidor puede leer en ID el mismo ciclo en que el productor hace WB.
+   - Sin forwarding: el consumidor espera en ID hasta el ciclo del WB del productor.
+   - Con forwarding: EX→EX y MEM→EX; el resultado de un lw solo está tras MEM → load-use: 1 ciclo de parada.
+   - Saltos: no se modelan paradas de control (se dejan para el bloque de control). */
+(function (root) {
+  "use strict";
+  var MIPS = root.MIPS;
+
+  function operandos(ins, labels) {
+    var d = MIPS.decode(ins, labels), R = MIPS.regName, lee = [], esc = null, esLoad = false, esStore = false;
+    switch (d.op) {
+      case "lw": lee = [R(d.rs)]; esc = R(d.rt); esLoad = true; break;
+      case "sw": lee = [R(d.rs), R(d.rt)]; esStore = true; break;
+      case "beq": case "bne": lee = [R(d.rs), R(d.rt)]; break;
+      case "blt": case "bgt": case "ble": case "bge": lee = [R(d.rs), R(d.rt)]; break;
+      case "j": case "b": case "nop": case "syscall": break;
+      case "jal": esc = "$ra"; break;
+      case "jr": lee = [R(d.rs)]; break;
+      case "sll": case "srl": case "sra": lee = [R(d.rt)]; esc = R(d.rd); break;
+      case "lui": case "li": case "la": esc = R(d.rt); break;
+      case "move": lee = [R(d.rs)]; esc = R(d.rd); break;
+      default:
+        if (d.kind === "R" || d.op === "mul") { lee = [R(d.rs), R(d.rt)]; esc = R(d.rd); }
+        else if (d.kind === "I") { lee = [R(d.rs)]; esc = R(d.rt); }
+    }
+    lee = lee.filter(function (r) { return r !== "$zero"; });
+    if (esc === "$zero") esc = null;
+    return { lee: lee, esc: esc, esLoad: esLoad, esStore: esStore, op: d.op };
+  }
+
+  function simular(texto, opt) {
+    opt = opt || {}; var fwd = !!opt.forwarding;
+    var asm = MIPS.assemble(texto);
+    if (asm.errors.length) return { error: asm.errors.join("; "), instrs: [], total: 0, stalls: 0 };
+    var instrs = asm.instrs.map(function (ins, i) { var o = operandos(ins, asm.labels); return { i: i, text: ins.text, lee: o.lee, esc: o.esc, esLoad: o.esLoad, esStore: o.esStore, op: o.op, fwd: [], stalls: 0, motivo: "" }; });
+    var totalStalls = 0;
+    for (var k = 0; k < instrs.length; k++) {
+      var ins = instrs[k];
+      var IF = k === 0 ? 1 : instrs[k - 1].ciclos.ID;          // IF cuando la anterior pasa a ID
+      var ID = IF + 1;                                           // ID nominal; puede retrasarse por dependencias
+      var listo = ID, motivo = "";
+      ins.lee.forEach(function (reg) {
+        for (var j = k - 1; j >= 0; j--) {
+          var p = instrs[j];
+          if (p.esc !== reg) continue;
+          var necesita;
+          if (!fwd) necesita = p.ciclos.WB;                       // leer en ID el ciclo del WB (medio ciclo)
+          else if (p.esLoad) necesita = p.ciclos.MEM;             // el dato sale de MEM: puede entrar en el EX siguiente → ID = MEM
+          else necesita = p.ciclos.EX;                            // EX→EX: el consumidor puede estar en ID mientras el productor está en EX
+          if (necesita > listo) { listo = necesita; motivo = (fwd && p.esLoad ? "load-use: " : "RAW: ") + reg + " de I" + (j + 1); }
+          if (fwd && necesita <= listo && (p.esLoad ? p.ciclos.MEM : p.ciclos.EX) >= ID) ins.fwd.push({ desde: j, reg: reg, etapa: p.esLoad ? "MEM" : "EX" });
+          break;                                                  // solo importa el productor más reciente
+        }
+      });
+      ins.stalls = listo - ID; totalStalls += ins.stalls; ins.motivo = motivo;
+      ID = listo;
+      ins.ciclos = { IF: IF, ID: ID, EX: ID + 1, MEM: ID + 2, WB: ID + 3 };
+    }
+    var total = instrs.length ? instrs[instrs.length - 1].ciclos.WB : 0;
+    return { instrs: instrs, total: total, stalls: totalStalls, forwarding: fwd };
+  }
+
+  // tabla instrucción × ciclo: celda = "IF"/"ID"/"EX"/"MEM"/"WB"/"•" (parada en IF/ID) / ""
+  function tabla(res) {
+    var filas = [];
+    res.instrs.forEach(function (ins) {
+      var fila = [];
+      for (var c = 1; c <= res.total; c++) {
+        var e = "";
+        if (c === ins.ciclos.IF) e = "IF";
+        else if (c > ins.ciclos.IF && c < ins.ciclos.ID) e = "•";   // esperando (burbuja): la instrucción sigue en IF/ID
+        else if (c === ins.ciclos.ID) e = "ID";
+        else if (c === ins.ciclos.EX) e = "EX";
+        else if (c === ins.ciclos.MEM) e = "MEM";
+        else if (c === ins.ciclos.WB) e = "WB";
+        fila.push(e);
+      }
+      filas.push(fila);
+    });
+    return filas;
+  }
+
+  var PIPELINE = { simular: simular, tabla: tabla, operandos: operandos };
+  if (typeof module !== "undefined" && module.exports) module.exports = PIPELINE; else root.PIPELINE = PIPELINE;
+})(typeof window !== "undefined" ? window : this);
+</script>
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var EJEMPLOS=[
+ {t:"Sin dependencias",d:"Tres instrucciones independientes: una por ciclo, 7 ciclos en total.",c:"add $t0, $t1, $t2\nsub $t3, $t4, $t5\nlw  $t6, 0($t7)"},
+ {t:"add → sub (diap. 76)",d:"Riesgo de datos: sub usa $s0 que calcula add. Quita el forwarding y mira las burbujas.",c:"add $s0, $t0, $t1\nsub $t2, $s0, $t3"},
+ {t:"Load-use (diap. 78)",d:"Ni con forwarding se evita: el dato del lw sale de MEM. Una parada.",c:"lw  $s0, 0($t0)\nsub $t2, $s0, $t3"},
+ {t:"A = B + E; C = B + F (diap. 79)",d:"Código original: 13 ciclos con forwarding. Reordena el tercer lw (ponlo antes del primer add) y vuelve a simular: 11.",c:"lw  $t1, 0($t0)\nlw  $t2, 4($t0)\nadd $t3, $t1, $t2\nsw  $t3, 12($t0)\nlw  $t4, 8($t0)\nadd $t5, $t1, $t4\nsw  $t5, 16($t0)"},
+ {t:"Reordenado (diap. 79)",d:"Mismas instrucciones, otro orden: sin paradas.",c:"lw  $t1, 0($t0)\nlw  $t2, 4($t0)\nlw  $t4, 8($t0)\nadd $t3, $t1, $t2\nsw  $t3, 12($t0)\nadd $t5, $t1, $t4\nsw  $t5, 16($t0)"},
+ {t:"Ejercicio I1-I8 (diap. 80-81)",d:"Sin forwarding: 19 ciclos (7 paradas). Con bypass: 13 (1 parada). Mira qué instrucción espera a cuál.",c:"label: lw  $s1, 0($s0)\nlw  $s2, 4($s0)\nadd $s3, $s1, $s2\nadd $s4, $s1, $s3\nlw  $s5, 8($s0)\nadd $s6, $s3, $s4\nsw  $s6, 12($s0)\nbeq $s4, $s5, label"},
+ {t:"Cadena de dependencias",d:"Cada instrucción usa la anterior. Con forwarding va sin paradas; sin él, cada una espera 2.",c:"add $t1, $t0, $t0\nadd $t2, $t1, $t1\nadd $t3, $t2, $t2\nadd $t4, $t3, $t3"},
+ {t:"Programa en blanco",d:"Escribe tu código (una instrucción por línea; etiquetas con dos puntos; # comentarios).",c:"# tu código\nlw  $t0, 0($s0)\nadd $t1, $t0, $t0\nsw  $t1, 4($s0)"}
+];
+function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==="on")for(var ev in attrs.on)e.addEventListener(ev,attrs.on[ev]);else if(k==="html")e.innerHTML=attrs[k];else e.setAttribute(k,attrs[k]);}(kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+var res=null,colSel=-1;
+function simular(){var src=$("#ta").value;$("#err").classList.add("hidden");res=PIPELINE.simular(src,{forwarding:$("#fwd").checked});
+  if(res.error){$("#err").textContent="No ensambla: "+res.error;$("#err").classList.remove("hidden");$("#diag").innerHTML="";$("#motivos").innerHTML="";return}
+  var n=res.instrs.length,ideal=n?n+4:0;$("#kTotal").textContent=res.total;$("#kStalls").textContent=res.stalls;$("#kCPI").textContent=n?(res.total/n).toFixed(2):"–";$("#kIdeal").textContent=ideal;colSel=-1;pintar()}
+function pintar(){var t=PIPELINE.tabla(res),tbl=h("table",{class:"pipe"}),tr=h("tr");tr.appendChild(h("th",{class:"ins"},[""]));
+  for(var c=1;c<=res.total;c++)tr.appendChild(h("th",{"data-c":c,on:{click:selCol}},["c"+c]));tbl.appendChild(tr);
+  res.instrs.forEach(function(ins,i){var r=h("tr");r.appendChild(h("th",{class:"ins"},["I"+(i+1)+"  "+ins.text]));t[i].forEach(function(e,j){var td=h("td",{class:(e==="•"?"bub":e)+(j+1===colSel?" cur":""),"data-c":j+1,on:{click:selCol}},[e]);r.appendChild(td)});tbl.appendChild(r)});
+  $("#diag").innerHTML="";$("#diag").appendChild(tbl);
+  var m=$("#motivos");m.innerHTML="";var hay=false;res.instrs.forEach(function(ins,i){if(ins.stalls){hay=true;m.appendChild(h("div",{html:"<b>I"+(i+1)+"</b> <code>"+esc(ins.text)+"</code> espera <b>"+ins.stalls+"</b> ciclo"+(ins.stalls>1?"s":"")+" · "+esc(ins.motivo)}))}
+    ins.fwd.forEach(function(f){hay=true;m.appendChild(h("div",{html:"<i>→ forwarding</i> a <code>I"+(i+1)+"</code> de <code>"+esc(f.reg)+"</code> desde la etapa "+f.etapa+" de I"+(f.desde+1)}))})});
+  if(!hay)m.appendChild(h("div",{class:"mut"},["Sin dependencias que provoquen paradas ni adelantamientos."]));
+  pintarCiclo()}
+function selCol(ev){colSel=parseInt(ev.currentTarget.getAttribute("data-c"),10);pintar()}
+function pintarCiclo(){var box=$("#ciclo");if(colSel<1){box.textContent="Toca un ciclo para ver el diagrama de un solo ciclo (qué instrucción ocupa cada etapa).";return}
+  var t=PIPELINE.tabla(res),etapas={IF:null,ID:null,EX:null,MEM:null,WB:null};t.forEach(function(f,i){var e=f[colSel-1];if(e&&e!=="•")etapas[e]="I"+(i+1);else if(e==="•")etapas.ID=(etapas.ID?etapas.ID+" / ":"")+"I"+(i+1)+" (esperando)"});
+  box.innerHTML="<b>Ciclo "+colSel+":</b> "+["IF","ID","EX","MEM","WB"].map(function(k){return k+" = "+(etapas[k]||"libre")}).join(" · ")}
+var sel=$("#sel");EJEMPLOS.forEach(function(e,i){sel.appendChild(h("option",{value:i},[e.t]))});
+function cargar(i){$("#ta").value=EJEMPLOS[i].c;$("#desc").textContent=EJEMPLOS[i].d;simular()}
+sel.addEventListener("change",function(){cargar(this.value|0)});$("#btnRun").addEventListener("click",simular);$("#fwd").addEventListener("change",simular);
+cargar(0);
+})();
+</script>
+</body>
+</html>

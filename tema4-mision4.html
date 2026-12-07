@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0500e6">
+<title>Tema 4 · Misión 4 · La lavandería: el pipeline</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#111;--mut:#666;--acc:#0500e6;--accp:#e6e5ff;--ok:#1a8f3c;--okp:#e2f5e8;--bad:#c62828;--badp:#fde7e7;--amb:#b26a00;--ambp:#fff3dc;--bor:#e0e0e8;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1016;--card:#1a1b24;--tx:#f0f0f4;--mut:#9a9aa8;--acc:#7b7cff;--accp:#262660;--ok:#4cd27a;--okp:#15351f;--bad:#ff6b6b;--badp:#3d1a1a;--amb:#ffbf47;--ambp:#3a2c10;--bor:#2c2d3a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+header .t{flex:1;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .pts{font-variant-numeric:tabular-nums;font-weight:700}
+header .racha{background:rgba(255,255,255,.2);border-radius:14px;padding:2px 9px;font-size:14px}
+header button{background:transparent;border:0;color:#fff;font-size:22px;padding:0 4px}
+main{max-width:620px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--bor);border-radius:16px;padding:16px;margin-bottom:14px}
+h1{font-size:24px;margin:4px 0 6px}h2{font-size:19px;margin:0 0 8px}
+p{margin:6px 0}.mut{color:var(--mut);font-size:15px}
+code,pre{font-family:var(--mono);font-size:15px}
+code{background:var(--accp);padding:1px 5px;border-radius:5px}
+pre{background:#14151f;color:#e8e8f0;padding:12px;border-radius:12px;overflow-x:auto;margin:10px 0;line-height:1.5}
+pre .hl{background:#2a2b6a;display:block;margin:0 -12px;padding:0 12px}
+pre .lbl{color:#8ad}pre .c{color:#7a7a90}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px;font-size:17px;font-weight:600;background:var(--acc);color:#fff;margin-top:10px}
+.btn.sec{background:var(--accp);color:var(--acc)}.btn:disabled{opacity:.45}
+.nivel{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.nivel .ic{font-size:28px;width:40px;text-align:center}.nivel .n{flex:1}.nivel .n b{display:block}.nivel .prog{font-size:14px;color:var(--mut)}
+.ops{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.ops.c2{grid-template-columns:1fr 1fr}.ops.c3{grid-template-columns:1fr 1fr 1fr}
+.op{border:2px solid var(--bor);background:var(--card);color:var(--tx);border-radius:12px;padding:12px;font-size:16px;text-align:left}
+.op.mono{font-family:var(--mono);text-align:center}
+.op.sel{border-color:var(--acc);background:var(--accp)}.op.ok{border-color:var(--ok);background:var(--okp)}.op.bad{border-color:var(--bad);background:var(--badp)}
+.fb{border-radius:12px;padding:12px;margin-top:12px;font-size:16px}.fb.ok{background:var(--okp);color:var(--ok)}.fb.bad{background:var(--badp);color:var(--bad)}.fb b{display:block}
+.fb .exp{color:var(--tx);margin-top:6px;font-size:15px}
+input.num{width:100%;font:22px var(--mono);padding:12px;border-radius:12px;border:2px solid var(--bor);background:var(--card);color:var(--tx);text-align:center;margin-top:10px}
+input.num:focus{outline:0;border-color:var(--acc)}
+.regs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;font-family:var(--mono);font-size:14px}
+.regs div{background:var(--accp);border-radius:8px;padding:6px 4px;text-align:center}.regs div.ch{background:var(--ambp);color:var(--amb);font-weight:700}
+.regs small{display:block;color:var(--mut);font-size:11px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{font-family:var(--mono);font-size:15px;border:2px solid var(--bor);background:var(--card);color:var(--tx);border-radius:10px;padding:8px 10px}
+.chip.used{opacity:.3}
+.prog-lines{background:#14151f;border-radius:12px;padding:8px 12px;min-height:60px;margin-top:10px}
+.prog-lines div{color:#e8e8f0;font-family:var(--mono);font-size:15px;padding:5px 0;border-bottom:1px dashed #333}
+.prog-lines div:last-child{border:0}.prog-lines .vacio{color:#777;font-style:italic}
+.barra{height:6px;background:var(--bor);border-radius:3px;margin:8px 0 14px;overflow:hidden}.barra i{display:block;height:100%;background:var(--acc)}
+.big{font-size:44px;text-align:center;margin:10px 0;font-weight:800}
+.timer{font-size:34px;font-variant-numeric:tabular-nums;text-align:center;font-weight:800;color:var(--amb)}
+.fila{display:flex;gap:10px}.fila .btn{flex:1}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.5px;border-radius:6px;padding:2px 7px;background:var(--accp);color:var(--acc);margin-bottom:6px}
+.hidden{display:none}
+.tvwrap{overflow-x:auto;margin-top:8px}
+table.tv{border-collapse:separate;border-spacing:4px;font-family:var(--mono);font-size:16px;margin:0 auto}
+table.tv th{color:var(--mut);font-weight:600;font-size:13px;padding:2px 6px}
+table.tv td{min-width:40px;height:40px;text-align:center;border-radius:8px;background:var(--accp);padding:0 8px}
+table.tv td.edit{background:var(--card);border:2px solid var(--acc);font-weight:700;cursor:pointer}
+table.tv td.ok{border-color:var(--ok);background:var(--okp)}table.tv td.bad{border-color:var(--bad);background:var(--badp)}
+</style>
+</head>
+<body>
+<header><button id="back" aria-label="Volver">‹</button><div class="t" id="htitle"></div><span class="racha" id="hracha">🔥 0</span><span class="pts" id="hpts">0</span></header>
+<main id="app"></main>
+<script>/* Simulador MIPS mínimo para el material del Tema 3 (sin dependencias; Node y navegador).
+   Cubre el subconjunto de las diapositivas: aritmética, inmediatos, shifts, lw/sw, saltos, slt*, jal/jr, lui/ori,
+   pseudoinstrucciones (li, la, move, blt, bgt, ble, bge) y syscalls 1 (print int), 4 (print string), 10 (exit).
+   API: MIPS.assemble(texto) -> programa; MIPS.run(programa, opciones) -> {trace, regs, mem, out, error}
+        MIPS.encode(instrTexto) -> {hex, bits, campos} para instrucciones reales (R/I/J). */
+(function (root) {
+  "use strict";
+  var REG_NAMES = ["zero", "at", "v0", "v1", "a0", "a1", "a2", "a3", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7",
+    "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "t8", "t9", "k0", "k1", "gp", "sp", "fp", "ra"];
+  var REG_NUM = {};
+  REG_NAMES.forEach(function (n, i) { REG_NUM["$" + n] = i; REG_NUM["$" + i] = i; });
+  REG_NUM["$s8"] = 30;
+
+  var TEXT_BASE = 0x00400000, DATA_BASE = 0x10010000, GP_INIT = 0x10008000, SP_INIT = 0x7fffeffc;
+
+  // op/funct según el repertorio MIPS32 (las diapositivas usan "special"=0, add=32, lw=35, sw=43, beq=4, bne=5, j=2, addi=8)
+  var R = { add: 32, addu: 33, sub: 34, subu: 35, and: 36, or: 37, xor: 38, nor: 39, slt: 42, sltu: 43, sll: 0, srl: 2, sra: 3, jr: 8, syscall: 12 };
+  var I = { addi: 8, addiu: 9, andi: 12, ori: 13, xori: 14, slti: 10, sltiu: 11, lui: 15, lw: 35, sw: 43, beq: 4, bne: 5 };
+  var J = { j: 2, jal: 3 };
+  var PSEUDO = { li: 1, la: 1, move: 1, blt: 1, bgt: 1, ble: 1, bge: 1, nop: 1, b: 1, mul: 1 };
+
+  function regNum(tok) {
+    if (!(tok in REG_NUM)) throw new Error("Registro desconocido: " + tok);
+    return REG_NUM[tok];
+  }
+  function regName(i) { return "$" + REG_NAMES[i]; }
+  function parseInt32(tok, labels) {
+    tok = String(tok).trim();
+    if (labels && tok in labels) return labels[tok];
+    var m = /^(-?)0x([0-9a-f]+)$/i.exec(tok);
+    if (m) { var v = parseInt(m[2], 16) | 0; return m[1] ? -v : v; }
+    if (/^-?\d+$/.test(tok)) return parseInt(tok, 10) | 0;
+    throw new Error("Número o etiqueta desconocidos: " + tok);
+  }
+  function toHex(n) { return "0x" + ("00000000" + (n >>> 0).toString(16)).slice(-8); }
+  function bits(n, w) { return ("0".repeat(w) + (n >>> 0).toString(2)).slice(-w); }
+
+  // ---------------------------------------------------------------- ensamblador
+  function splitOps(s) {
+    // "rt, off(rs)" -> ["rt","off(rs)"]; respeta cadenas
+    var out = [], cur = "", q = false;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (c === '"') q = !q;
+      if (c === "," && !q) { out.push(cur.trim()); cur = ""; } else cur += c;
+    }
+    if (cur.trim() !== "") out.push(cur.trim());
+    return out;
+  }
+  function unescapeStr(s) { return s.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\"); }
+
+  function assemble(src) {
+    var lines = src.split(/\r?\n/);
+    var instrs = [], labels = {}, data = [], dataAddr = DATA_BASE, seg = "text", errors = [];
+    var pendingLabels = [];
+    for (var ln = 0; ln < lines.length; ln++) {
+      var raw = lines[ln], s = raw.replace(/#.*$/, "").trim();
+      if (!s) continue;
+      // etiquetas (puede haber varias)
+      var m;
+      while ((m = /^([A-Za-z_][\w]*)\s*:\s*/.exec(s))) {
+        pendingLabels.push(m[1]);
+        s = s.slice(m[0].length);
+      }
+      if (!s) continue;
+      if (s[0] === ".") {
+        var dm = /^(\.\w+)\s*(.*)$/.exec(s), dir = dm[1], rest = dm[2];
+        if (dir === ".text") { seg = "text"; }
+        else if (dir === ".data") { seg = "data"; }
+        else if (dir === ".globl" || dir === ".global") { /* ignorar */ }
+        else if (dir === ".word") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          splitOps(rest).forEach(function (t) { data.push({ addr: dataAddr, val: parseInt32(t) }); dataAddr += 4; });
+        } else if (dir === ".space") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          dataAddr += parseInt32(rest);
+        } else if (dir === ".asciiz" || dir === ".ascii") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          var str = unescapeStr(rest.trim().replace(/^"|"$/g, "")) + (dir === ".asciiz" ? "\0" : "");
+          for (var k = 0; k < str.length; k++) data.push({ addr: dataAddr++, val: str.charCodeAt(k) & 255, byte: true });
+          while (dataAddr % 4) dataAddr++;
+        } else errors.push("Línea " + (ln + 1) + ": directiva no soportada " + dir);
+        continue;
+      }
+      if (seg !== "text") { errors.push("Línea " + (ln + 1) + ": instrucción fuera de .text"); continue; }
+      var im = /^(\w+)\s*(.*)$/.exec(s);
+      var op = im[1].toLowerCase(), ops = splitOps(im[2]);
+      var addr = TEXT_BASE + instrs.length * 4;
+      pendingLabels.forEach(function (l) { labels[l] = addr; }); pendingLabels = [];
+      instrs.push({ op: op, ops: ops, line: ln, addr: addr, text: s.replace(/\s+/g, " ") });
+    }
+    pendingLabels.forEach(function (l) { labels[l] = TEXT_BASE + instrs.length * 4; });
+    // validación de operandos
+    instrs.forEach(function (ins) {
+      try { decode(ins, labels); } catch (e) { errors.push("Línea " + (ins.line + 1) + ": " + e.message); }
+    });
+    return { instrs: instrs, labels: labels, data: data, errors: errors, src: src, lines: lines };
+  }
+
+  function memOperand(tok) {
+    var m = /^(-?\w*)\s*\(\s*(\$\w+)\s*\)$/.exec(tok);
+    if (!m) throw new Error("Operando de memoria mal formado: " + tok);
+    return { off: m[1] === "" ? "0" : m[1], base: regNum(m[2]) };
+  }
+
+  // Devuelve una forma normalizada {op, rd, rs, rt, imm, target, kind}
+  function decode(ins, labels) {
+    var op = ins.op, o = ins.ops, d = { op: op };
+    function need(n) { if (o.length !== n) throw new Error(op + " necesita " + n + " operandos"); }
+    if (op in R) {
+      if (op === "sll" || op === "srl" || op === "sra") { need(3); d.rd = regNum(o[0]); d.rt = regNum(o[1]); d.shamt = parseInt32(o[2]); d.kind = "R"; }
+      else if (op === "jr") { need(1); d.rs = regNum(o[0]); d.kind = "R"; }
+      else if (op === "syscall") { d.kind = "R"; }
+      else { need(3); d.rd = regNum(o[0]); d.rs = regNum(o[1]); d.rt = regNum(o[2]); d.kind = "R"; }
+    } else if (op in I) {
+      d.kind = "I";
+      if (op === "lw" || op === "sw") { need(2); d.rt = regNum(o[0]); var mo = memOperand(o[1]); d.rs = mo.base; d.imm = parseInt32(mo.off, labels); }
+      else if (op === "lui") { need(2); d.rt = regNum(o[0]); d.imm = parseInt32(o[1]); }
+      else if (op === "beq" || op === "bne") { need(3); d.rs = regNum(o[0]); d.rt = regNum(o[1]); d.target = o[2]; if (!(o[2] in labels)) throw new Error("Etiqueta desconocida: " + o[2]); d.imm = ((labels[o[2]] - (ins.addr + 4)) / 4) | 0; }
+      else { need(3); d.rt = regNum(o[0]); d.rs = regNum(o[1]); d.imm = parseInt32(o[2], labels); }
+    } else if (op in J) {
+      need(1); d.kind = "J"; d.target = o[0]; if (!(o[0] in labels)) throw new Error("Etiqueta desconocida: " + o[0]); d.addr = labels[o[0]];
+    } else if (op in PSEUDO) {
+      d.kind = "P";
+      if (op === "li") { need(2); d.rt = regNum(o[0]); d.imm = parseInt32(o[1], labels); }
+      else if (op === "la") { need(2); d.rt = regNum(o[0]); if (!(o[1] in labels)) throw new Error("Etiqueta desconocida: " + o[1]); d.imm = labels[o[1]]; }
+      else if (op === "move") { need(2); d.rd = regNum(o[0]); d.rs = regNum(o[1]); }
+      else if (op === "mul") { need(3); d.rd = regNum(o[0]); d.rs = regNum(o[1]); d.rt = regNum(o[2]); }
+      else if (op === "nop") { }
+      else if (op === "b") { need(1); d.target = o[0]; if (!(o[0] in labels)) throw new Error("Etiqueta desconocida: " + o[0]); d.addr = labels[o[0]]; }
+      else { need(3); d.rs = regNum(o[0]); d.rt = regNum(o[1]); d.target = o[2]; if (!(o[2] in labels)) throw new Error("Etiqueta desconocida: " + o[2]); d.addr = labels[o[2]]; }
+    } else throw new Error("Instrucción no soportada: " + op);
+    return d;
+  }
+
+  // ---------------------------------------------------------------- código máquina (instrucciones reales)
+  function encode(text, labels, addr) {
+    labels = labels || {}; addr = addr || TEXT_BASE;
+    var s = text.replace(/#.*$/, "").trim(), im = /^(\w+)\s*(.*)$/.exec(s);
+    var ins = { op: im[1].toLowerCase(), ops: splitOps(im[2]), addr: addr };
+    var d = decode(ins, labels);
+    var campos, word;
+    if (d.kind === "R") {
+      var rs = d.rs || 0, rt = d.rt || 0, rd = d.rd || 0, sh = d.shamt || 0;
+      campos = [["op", 0, 6], ["rs", rs, 5], ["rt", rt, 5], ["rd", rd, 5], ["shamt", sh, 5], ["funct", R[d.op], 6]];
+    } else if (d.kind === "I") {
+      campos = [["op", I[d.op], 6], ["rs", d.rs || 0, 5], ["rt", d.rt, 5], ["imm", d.imm & 0xffff, 16]];
+    } else if (d.kind === "J") {
+      campos = [["op", J[d.op], 6], ["addr", (d.addr >>> 2) & 0x3ffffff, 26]];
+    } else throw new Error("La pseudoinstrucción " + d.op + " no tiene código máquina directo");
+    word = 0;
+    campos.forEach(function (c) { word = ((word << c[2]) | (c[1] & ((1 << c[2]) - 1))) >>> 0; });
+    return { hex: toHex(word), word: word, bits: bits(word, 32), campos: campos.map(function (c) { return { nombre: c[0], valor: c[1], bits: bits(c[1], c[2]) }; }), kind: d.kind };
+  }
+
+  function disassemble(word) {
+    word = word >>> 0;
+    var op = word >>> 26, rs = (word >>> 21) & 31, rt = (word >>> 16) & 31, rd = (word >>> 11) & 31, sh = (word >>> 6) & 31, fn = word & 63;
+    var imm = (word & 0xffff), simm = (imm << 16) >> 16;
+    function rname(k, v) { for (var n in k) if (k[n] === v) return n; return null; }
+    if (op === 0) {
+      var f = rname(R, fn); if (!f) return null;
+      if (f === "sll" || f === "srl" || f === "sra") return f + " " + regName(rd) + ", " + regName(rt) + ", " + sh;
+      if (f === "jr") return "jr " + regName(rs);
+      if (f === "syscall") return "syscall";
+      return f + " " + regName(rd) + ", " + regName(rs) + ", " + regName(rt);
+    }
+    var i = rname(I, op);
+    if (i) {
+      if (i === "lw" || i === "sw") return i + " " + regName(rt) + ", " + simm + "(" + regName(rs) + ")";
+      if (i === "lui") return "lui " + regName(rt) + ", " + imm;
+      if (i === "beq" || i === "bne") return i + " " + regName(rs) + ", " + regName(rt) + ", " + simm;
+      return i + " " + regName(rt) + ", " + regName(rs) + ", " + simm;
+    }
+    var j = rname(J, op);
+    if (j) return j + " " + toHex((word & 0x3ffffff) << 2);
+    return null;
+  }
+
+  // ---------------------------------------------------------------- ejecución
+  function run(prog, opt) {
+    opt = opt || {};
+    var maxSteps = opt.maxSteps || 5000, regs = new Int32Array(32), mem = {}, out = "", trace = [], error = null;
+    regs[28] = GP_INIT; regs[29] = SP_INIT;
+    if (opt.regs) for (var r in opt.regs) regs[regNum(r)] = opt.regs[r] | 0;
+    if (opt.mem) for (var a in opt.mem) mem[a | 0] = opt.mem[a] | 0;
+    prog.data.forEach(function (dd) {
+      if (dd.byte) { var wa = dd.addr & ~3, shift = (3 - (dd.addr & 3)) * 8; mem[wa] = ((mem[wa] || 0) & ~(255 << shift)) | (dd.val << shift); } // big endian
+      else mem[dd.addr] = dd.val;
+    });
+    var byAddr = {}; prog.instrs.forEach(function (ins) { byAddr[ins.addr] = ins; });
+    var pc = prog.labels.main !== undefined ? prog.labels.main : TEXT_BASE, steps = 0, halted = false;
+    function rdWord(addr) {
+      if (addr & 3) throw new Error("Dirección no alineada: " + toHex(addr));
+      return addr in mem ? mem[addr] : 0;
+    }
+    function readStr(addr) { var s = ""; for (var k = 0; k < 10000; k++) { var w = rdWord((addr + k) & ~3), b = (w >>> ((3 - ((addr + k) & 3)) * 8)) & 255; if (!b) break; s += String.fromCharCode(b); } return s; }
+    try {
+      while (!halted && steps < maxSteps) {
+        var ins = byAddr[pc];
+        if (!ins) { if (pc === TEXT_BASE + prog.instrs.length * 4) break; throw new Error("PC fuera del programa: " + toHex(pc)); }
+        var d = decode(ins, prog.labels), next = pc + 4, chg = {}, memChg = null, printed = "";
+        function setr(i, v) { if (i === 0) return; v = v | 0; chg[regName(i)] = v; regs[i] = v; }  // se anota toda escritura, cambie o no
+        switch (d.op) {
+          case "add": case "addu": setr(d.rd, regs[d.rs] + regs[d.rt]); break;
+          case "sub": case "subu": setr(d.rd, regs[d.rs] - regs[d.rt]); break;
+          case "and": setr(d.rd, regs[d.rs] & regs[d.rt]); break;
+          case "or": setr(d.rd, regs[d.rs] | regs[d.rt]); break;
+          case "xor": setr(d.rd, regs[d.rs] ^ regs[d.rt]); break;
+          case "nor": setr(d.rd, ~(regs[d.rs] | regs[d.rt])); break;
+          case "slt": setr(d.rd, regs[d.rs] < regs[d.rt] ? 1 : 0); break;
+          case "sltu": setr(d.rd, (regs[d.rs] >>> 0) < (regs[d.rt] >>> 0) ? 1 : 0); break;
+          case "sll": setr(d.rd, regs[d.rt] << d.shamt); break;
+          case "srl": setr(d.rd, regs[d.rt] >>> d.shamt); break;
+          case "sra": setr(d.rd, regs[d.rt] >> d.shamt); break;
+          case "addi": case "addiu": setr(d.rt, regs[d.rs] + d.imm); break;
+          case "andi": setr(d.rt, regs[d.rs] & (d.imm & 0xffff)); break;
+          case "ori": setr(d.rt, regs[d.rs] | (d.imm & 0xffff)); break;
+          case "xori": setr(d.rt, regs[d.rs] ^ (d.imm & 0xffff)); break;
+          case "slti": setr(d.rt, regs[d.rs] < d.imm ? 1 : 0); break;
+          case "sltiu": setr(d.rt, (regs[d.rs] >>> 0) < (d.imm >>> 0) ? 1 : 0); break;
+          case "lui": setr(d.rt, d.imm << 16); break;
+          case "lw": setr(d.rt, rdWord(regs[d.rs] + d.imm)); break;
+          case "sw": { var ad = regs[d.rs] + d.imm; if (ad & 3) throw new Error("Dirección no alineada: " + toHex(ad)); mem[ad] = regs[d.rt]; memChg = { addr: ad, val: regs[d.rt] }; break; }
+          case "beq": if (regs[d.rs] === regs[d.rt]) next = prog.labels[d.target]; break;
+          case "bne": if (regs[d.rs] !== regs[d.rt]) next = prog.labels[d.target]; break;
+          case "j": case "b": next = d.addr; break;
+          case "jal": setr(31, pc + 4); next = d.addr; break;
+          case "jr": next = regs[d.rs]; break;
+          case "li": case "la": setr(d.rt, d.imm); break;
+          case "move": setr(d.rd, regs[d.rs]); break;
+          case "mul": setr(d.rd, Math.imul(regs[d.rs], regs[d.rt])); break;
+          case "nop": break;
+          case "blt": if (regs[d.rs] < regs[d.rt]) next = d.addr; break;
+          case "bgt": if (regs[d.rs] > regs[d.rt]) next = d.addr; break;
+          case "ble": if (regs[d.rs] <= regs[d.rt]) next = d.addr; break;
+          case "bge": if (regs[d.rs] >= regs[d.rt]) next = d.addr; break;
+          case "syscall":
+            if (regs[2] === 1) printed = String(regs[4]);
+            else if (regs[2] === 4) printed = readStr(regs[4]);
+            else if (regs[2] === 11) printed = String.fromCharCode(regs[4] & 255);
+            else if (regs[2] === 10) halted = true;
+            else throw new Error("syscall " + regs[2] + " no soportada");
+            out += printed; break;
+          default: throw new Error("Instrucción no soportada: " + d.op);
+        }
+        trace.push({ n: steps, pc: pc, line: ins.line, text: ins.text, op: d.op, chg: chg, mem: memChg, out: printed, next: next, taken: next !== pc + 4, regs: opt.fullRegs ? Array.from(regs) : undefined });
+        pc = next; steps++;
+      }
+      if (steps >= maxSteps) error = "Límite de pasos alcanzado (" + maxSteps + "): ¿bucle infinito?";
+    } catch (e) { error = e.message + " (línea " + (byAddr[pc] ? byAddr[pc].line + 1 : "?") + ")"; }
+    var regsObj = {}; for (var i = 0; i < 32; i++) regsObj[regName(i)] = regs[i];
+    return { trace: trace, regs: regsObj, regsArr: Array.from(regs), mem: mem, out: out, error: error, steps: steps, halted: halted };
+  }
+
+  // ---------------------------------------------------------------- qué significa cada mnemónico
+  var MNEMONICOS = {
+    add: ["add", "sumar", "rd, rs, rt", "rd ← rs + rt. Suma dos registros (con signo; avisa si desborda).", "R"],
+    addu: ["add unsigned", "sumar sin comprobar desbordamiento", "rd, rs, rt", "rd ← rs + rt. Igual que add, pero nunca lanza excepción.", "R"],
+    sub: ["subtract", "restar", "rd, rs, rt", "rd ← rs − rt. El orden importa: primero el minuendo.", "R"],
+    subu: ["subtract unsigned", "restar sin comprobar desbordamiento", "rd, rs, rt", "rd ← rs − rt.", "R"],
+    mul: ["multiply", "multiplicar", "rd, rs, rt", "rd ← rs × rt (32 bits bajos del producto).", "R"],
+    and: ["and", "Y lógico bit a bit", "rd, rs, rt", "Cada bit del resultado es 1 solo si lo es en los dos operandos.", "R"],
+    or: ["or", "O lógico bit a bit", "rd, rs, rt", "Cada bit es 1 si lo es en alguno de los dos.", "R"],
+    xor: ["exclusive or", "O exclusivo bit a bit", "rd, rs, rt", "Cada bit es 1 si los dos bits son distintos.", "R"],
+    nor: ["not or", "NO-O bit a bit", "rd, rs, rt", "Lo contrario de or; nor con $zero es la negación.", "R"],
+    slt: ["set on less than", "poner a 1 si es menor que", "rd, rs, rt", "rd ← 1 si rs < rt (con signo), si no 0. La comparación queda en un registro.", "R"],
+    sltu: ["set on less than unsigned", "poner a 1 si es menor, sin signo", "rd, rs, rt", "Igual que slt, pero interpreta los bits como números sin signo.", "R"],
+    slti: ["set on less than immediate", "poner a 1 si es menor que una constante", "rt, rs, const", "rt ← 1 si rs < const, si no 0.", "I"],
+    sltiu: ["set on less than immediate unsigned", "menor que una constante, sin signo", "rt, rs, const", "rt ← 1 si rs < const sin signo.", "I"],
+    sll: ["shift left logical", "desplazar a la izquierda (lógico)", "rd, rt, cantidad", "Mueve los bits a la izquierda y mete ceros: multiplica por 2^cantidad.", "R"],
+    srl: ["shift right logical", "desplazar a la derecha (lógico)", "rd, rt, cantidad", "Mueve los bits a la derecha y mete ceros: divide sin signo por 2^cantidad.", "R"],
+    sra: ["shift right arithmetic", "desplazar a la derecha (aritmético)", "rd, rt, cantidad", "Mueve a la derecha copiando el bit de signo: divide con signo por 2^cantidad.", "R"],
+    addi: ["add immediate", "sumar una constante", "rt, rs, const", "rt ← rs + const (16 bits con signo). No existe subi: se suma un negativo.", "I"],
+    addiu: ["add immediate unsigned", "sumar una constante sin comprobar desbordamiento", "rt, rs, const", "rt ← rs + const.", "I"],
+    andi: ["and immediate", "Y lógico con una constante", "rt, rs, const", "rt ← rs AND const.", "I"],
+    ori: ["or immediate", "O lógico con una constante", "rt, rs, const", "rt ← rs OR const. Con lui, rellena los 16 bits bajos.", "I"],
+    xori: ["exclusive or immediate", "O exclusivo con una constante", "rt, rs, const", "rt ← rs XOR const.", "I"],
+    lui: ["load upper immediate", "cargar la constante en la parte alta", "rt, const", "Pone const en los 16 bits altos de rt y ceros en los bajos.", "I"],
+    lw: ["load word", "cargar una palabra de memoria", "rt, desplazamiento(rs)", "rt ← mem[rs + desplazamiento]. Trae 4 bytes de memoria a un registro.", "I"],
+    sw: ["store word", "guardar una palabra en memoria", "rt, desplazamiento(rs)", "mem[rs + desplazamiento] ← rt. Lleva el registro a memoria (rt es fuente).", "I"],
+    beq: ["branch if equal", "saltar si son iguales", "rs, rt, etiqueta", "Si rs == rt, la siguiente instrucción es la de la etiqueta; si no, sigue.", "I"],
+    bne: ["branch if not equal", "saltar si son distintos", "rs, rt, etiqueta", "Si rs ≠ rt, salta a la etiqueta; si no, sigue.", "I"],
+    blt: ["branch if less than", "saltar si es menor", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rs, rt + bne $at, $zero, etiqueta.", "pseudo"],
+    bgt: ["branch if greater than", "saltar si es mayor", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rt, rs + bne.", "pseudo"],
+    ble: ["branch if less or equal", "saltar si es menor o igual", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rt, rs + beq.", "pseudo"],
+    bge: ["branch if greater or equal", "saltar si es mayor o igual", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rs, rt + beq.", "pseudo"],
+    j: ["jump", "saltar", "etiqueta", "Salta siempre a la etiqueta (26 bits de dirección).", "J"],
+    jal: ["jump and link", "saltar y enlazar (llamar a una función)", "etiqueta", "Guarda en $ra la dirección de la instrucción siguiente y salta.", "J"],
+    jr: ["jump register", "saltar a la dirección de un registro", "rs", "PC ← rs. Con $ra, vuelve de una función.", "R"],
+    li: ["load immediate", "cargar una constante", "rt, const", "Pseudoinstrucción: addi con $zero, o lui + ori si no cabe en 16 bits.", "pseudo"],
+    la: ["load address", "cargar la dirección de una etiqueta", "rt, etiqueta", "Pseudoinstrucción: lui + ori con la dirección.", "pseudo"],
+    move: ["move", "copiar un registro", "rd, rs", "Pseudoinstrucción: add rd, $zero, rs.", "pseudo"],
+    nop: ["no operation", "no hacer nada", "", "Es sll $zero, $zero, 0: todos los bits a cero.", "R"],
+    syscall: ["system call", "llamada al sistema", "", "Pide un servicio: el número va en $v0 (1 imprime entero, 4 cadena, 10 termina) y el dato en $a0.", "R"],
+    b: ["branch", "saltar", "etiqueta", "Pseudoinstrucción: beq $zero, $zero, etiqueta.", "pseudo"]
+  };
+  function mnemonico(op) { var m = MNEMONICOS[op]; return m ? { op: op, nombre: m[0], es: m[1], formato: m[2], que: m[3], tipo: m[4] } : null; }
+
+  // ---------------------------------------------------------------- explicación didáctica de un paso (en español)
+  function explain(ins, labels, regsAntes, t) {
+    var d = decode(ins, labels), R = function (i) { return regName(i); }, v = function (i) { return regsAntes[i]; };
+    var res = t && t.chg ? t.chg[R(d.rd !== undefined ? d.rd : d.rt)] : undefined;
+    function eq(txt) { return txt + (res !== undefined ? " = " + res : ""); }
+    switch (d.op) {
+      case "add": case "addu": return eq(R(d.rd) + " ← " + R(d.rs) + " + " + R(d.rt) + " = " + v(d.rs) + " + " + v(d.rt));
+      case "sub": case "subu": return eq(R(d.rd) + " ← " + R(d.rs) + " − " + R(d.rt) + " = " + v(d.rs) + " − " + v(d.rt));
+      case "mul": return eq(R(d.rd) + " ← " + R(d.rs) + " × " + R(d.rt) + " = " + v(d.rs) + " × " + v(d.rt));
+      case "and": case "or": case "xor": case "nor": return eq(R(d.rd) + " ← " + R(d.rs) + " " + d.op.toUpperCase() + " " + R(d.rt) + " (bit a bit)");
+      case "slt": return R(d.rd) + " ← (" + v(d.rs) + " < " + v(d.rt) + ") = " + (v(d.rs) < v(d.rt) ? "1 (cierto)" : "0 (falso)");
+      case "sltu": return R(d.rd) + " ← (" + (v(d.rs) >>> 0) + " < " + (v(d.rt) >>> 0) + " sin signo) = " + ((v(d.rs) >>> 0) < (v(d.rt) >>> 0) ? "1" : "0");
+      case "slti": return R(d.rt) + " ← (" + v(d.rs) + " < " + d.imm + ") = " + (v(d.rs) < d.imm ? "1 (cierto)" : "0 (falso)");
+      case "sltiu": return R(d.rt) + " ← (" + (v(d.rs) >>> 0) + " < " + (d.imm >>> 0) + " sin signo)";
+      case "sll": return eq(R(d.rd) + " ← " + R(d.rt) + " << " + d.shamt + "  (" + v(d.rt) + " × 2^" + d.shamt + ")");
+      case "srl": return eq(R(d.rd) + " ← " + R(d.rt) + " >> " + d.shamt + " lógico (entran ceros)");
+      case "sra": return eq(R(d.rd) + " ← " + R(d.rt) + " >> " + d.shamt + " aritmético (conserva el signo; " + v(d.rt) + " ÷ 2^" + d.shamt + ")");
+      case "addi": case "addiu": return eq(R(d.rt) + " ← " + R(d.rs) + " + " + d.imm + " = " + v(d.rs) + " + " + d.imm);
+      case "andi": case "ori": case "xori": return eq(R(d.rt) + " ← " + R(d.rs) + " " + d.op.slice(0, -1).toUpperCase() + " " + d.imm);
+      case "lui": return eq(R(d.rt) + " ← " + d.imm + " en los 16 bits altos (" + d.imm + " × 65536)");
+      case "lw": return eq(R(d.rt) + " ← mem[" + R(d.rs) + " + " + d.imm + "] = mem[" + (v(d.rs) + d.imm) + "]");
+      case "sw": return "mem[" + R(d.rs) + " + " + d.imm + "] = mem[" + (v(d.rs) + d.imm) + "] ← " + R(d.rt) + " = " + v(d.rt);
+      case "beq": return "¿" + R(d.rs) + " == " + R(d.rt) + "?  " + v(d.rs) + " == " + v(d.rt) + " → " + (v(d.rs) === v(d.rt) ? "sí: salta a " + d.target : "no: sigue");
+      case "bne": return "¿" + R(d.rs) + " ≠ " + R(d.rt) + "?  " + v(d.rs) + " ≠ " + v(d.rt) + " → " + (v(d.rs) !== v(d.rt) ? "sí: salta a " + d.target : "no: sigue");
+      case "blt": case "bgt": case "ble": case "bge": {
+        var sym = { blt: "<", bgt: ">", ble: "≤", bge: "≥" }[d.op], ok = { blt: v(d.rs) < v(d.rt), bgt: v(d.rs) > v(d.rt), ble: v(d.rs) <= v(d.rt), bge: v(d.rs) >= v(d.rt) }[d.op];
+        return "¿" + R(d.rs) + " " + sym + " " + R(d.rt) + "?  " + v(d.rs) + " " + sym + " " + v(d.rt) + " → " + (ok ? "sí: salta a " + d.target : "no: sigue") + "  (pseudoinstrucción: slt + bne/beq)";
+      }
+      case "j": case "b": return "salta siempre a " + d.target;
+      case "jal": return "$ra ← " + toHex(ins.addr + 4) + " (dirección de vuelta) y salta a " + d.target;
+      case "jr": return "salta a la dirección guardada en " + R(d.rs) + " = " + toHex(v(d.rs));
+      case "li": return R(d.rt) + " ← " + d.imm + " (pseudoinstrucción: addi/lui+ori)";
+      case "la": return R(d.rt) + " ← dirección de la etiqueta = " + toHex(d.imm);
+      case "move": return R(d.rd) + " ← " + R(d.rs) + " = " + v(d.rs) + " (pseudoinstrucción: add con $zero)";
+      case "nop": return "no hace nada";
+      case "syscall": { var c = v(2); return "llamada al sistema nº " + c + ": " + ({ 1: "imprime el entero de $a0 = " + v(4), 4: "imprime la cadena de $a0", 10: "termina el programa", 11: "imprime el carácter de $a0", 5: "lee un entero" }[c] || "?"); }
+    }
+    return ins.text;
+  }
+
+  var MIPS = { assemble: assemble, run: run, encode: encode, disassemble: disassemble, decode: decode, explain: explain, mnemonico: mnemonico, MNEMONICOS: MNEMONICOS, regNum: regNum, regName: regName,
+    toHex: toHex, bits: bits, REG_NAMES: REG_NAMES, TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT };
+  if (typeof module !== "undefined" && module.exports) module.exports = MIPS; else root.MIPS = MIPS;
+})(typeof window !== "undefined" ? window : this);
+</script>
+<script>// Tema 4 · Misión 4 · La lavandería: el pipeline (diapositivas 49-73 del tema)
+var MISION = {
+  tema: 4, num: 4, titulo: "La lavandería: el pipeline",
+  intro: "En el monociclo todas las instrucciones esperan a la más lenta. El **pipeline** parte el camino en **5 etapas** y mete una instrucción nueva en cada ciclo: como una lavandería con lavadora, secadora y plancha trabajando a la vez.",
+  niveles: [
+    { id: "n1", titulo: "Cinco etapas", icono: "🧺", ejercicios: [
+      { t: "quiz", q: "¿Qué significan IF, ID, EX, MEM y WB?", ops: ["Instruction Fetch, Instruction Decode (y leer registros), EXecute, MEMory, Write Back", "Input, Identify, Exit, Memorize, Wait", "Son nombres arbitrarios"], ok: 0, exp: "**IF** leer la instrucción · **ID** decodificar y leer registros · **EX** ALU · **MEM** memoria de datos · **WB** escribir el resultado en el registro. Son los cinco pasos del monociclo (misión 3), ahora con un registro entre cada dos." },
+      { t: "quiz", q: "La analogía de la lavandería (diap. 50): lavar, secar, doblar, guardar. ¿Qué gana el pipeline?", ops: ["Mientras una colada se seca, la siguiente ya se lava: las etapas trabajan en paralelo con coladas distintas", "Cada colada tarda menos", "Se necesitan menos máquinas"], ok: 0, exp: "Cada colada sigue tardando lo mismo (latencia), pero salen muchas más por hora (productividad). Igual con las instrucciones." },
+      { t: "calcula", q: "Pipeline de 5 etapas sin paradas. ¿Cuántos ciclos tardan en completarse **3** instrucciones?", ok: 7, pista: "La primera tarda 5; cada una de las siguientes añade 1.", exp: "5 + (3 − 1) = 7. En general: etapas + instrucciones − 1." },
+      { t: "calcula", q: "¿Y **100** instrucciones sin paradas?", ok: 104, exp: "5 + 99 = 104 ciclos: casi una por ciclo. El monociclo necesitaría 100 ciclos, pero cada uno 4 veces más largo." },
+      { t: "tabla", tag: "DIAGRAMA MULTICICLO", q: "Tres instrucciones independientes entran una por ciclo. Marca con 1 los ciclos en los que cada instrucción **está en el pipeline** (desde su IF hasta su WB).", cols: ["c1", "c2", "c3", "c4", "c5", "c6", "c7"], rotulo: "", rotulos: ["I1", "I2", "I3"], filas: [[null, null, null, null, null, null, null], [null, null, null, null, null, null, null], [null, null, null, null, null, null, null]], sol: [[1, 1, 1, 1, 1, 0, 0], [0, 1, 1, 1, 1, 1, 0], [0, 0, 1, 1, 1, 1, 1]], pista: "I1 ocupa los ciclos 1-5 (IF ID EX MEM WB); I2 empieza un ciclo después; I3, dos.", exp: "Es la escalera del diagrama multiciclo: en el ciclo 3 hay tres instrucciones a la vez, cada una en una etapa distinta (I1 en EX, I2 en ID, I3 en IF)." },
+      { t: "quiz", q: "En el ciclo 4 del diagrama anterior, ¿en qué etapa está cada instrucción?", ops: ["I1 en MEM, I2 en EX, I3 en ID", "Todas en EX", "I1 en IF, I2 en ID, I3 en EX"], ok: 0, exp: "Cada instrucción avanza una etapa por ciclo; van escalonadas. Ese 'corte' es el **diagrama de un solo ciclo** (diap. 61 y 69)." }
+    ]},
+    { id: "n2", titulo: "Cuánto se gana", icono: "⏱️", ejercicios: [
+      { t: "quiz", q: "Diapositiva 52: etapas de 200 ps (IF, ALU, memoria) y 100 ps (leer/escribir registros). Un `lw` tarda 800 ps. En el monociclo, ¿cuál es el periodo del reloj?", ops: ["800 ps: el de la instrucción más lenta (lw), para todas", "500 ps: el de beq", "200 ps"], ok: 0, exp: "El reloj no puede cambiar de instrucción a instrucción: manda el camino más largo." },
+      { t: "calcula", q: "Mismo ejemplo, con pipeline: el ciclo dura lo que la **etapa** más lenta. ¿Cuántos ps?", ok: 200, exp: "200 ps (IF, ALU o memoria). Las etapas de registros, de 100 ps, se quedan medio ciclo ociosas: el pipeline no está equilibrado." },
+      { t: "calcula", q: "Speedup ideal entre el monociclo (800 ps por instrucción) y el pipeline (200 ps por ciclo), con muchas instrucciones:", ok: 4, exp: "800 / 200 = 4. Si las 5 etapas fueran iguales (160 ps) sería 5: el speedup máximo es el número de etapas, y menos si están desequilibradas." },
+      { t: "quiz", q: "Con pipeline, ¿qué le pasa a la **latencia** de una instrucción (el tiempo desde que entra hasta que sale)?", ops: ["No baja; incluso sube un poco (5 ciclos de 200 ps = 1000 ps frente a 800). Lo que mejora es la productividad: instrucciones terminadas por segundo", "Se divide por 5", "Se divide por 4"], ok: 0, exp: "Diapositiva 57: la mejora viene del mayor número de instrucciones resueltas por unidad de tiempo, no de que cada una vaya más rápido." },
+      { t: "calcula", q: "Ejercicio de la diap. 54. Latencias: mem. instr. 200, sumador 70, mux 20, ALU 90, registros 90, mem. datos 250, ext. signo 15, <<2 10 (ps). Con pipeline, ¿cuál es el tiempo de ciclo?", ok: 250, pista: "La etapa más lenta.", exp: "La etapa MEM con la memoria de datos (250 ps) es la más lenta: fija el ciclo. Da igual que un add no la use." },
+      { t: "calcula", q: "Mismas latencias, pero **monociclo**: el ciclo es el camino de lw: mem. instr. + registros + mux + ALU + mem. datos + mux + registros. ¿Cuántos ps?", ok: 760, pista: "200 + 90 + 20 + 90 + 250 + 20 + 90", exp: "760 ps. Speedup del pipeline: 760 / 250 ≈ 3. Menos de 5 porque las etapas no están equilibradas." },
+      { t: "calcula", q: "Diap. 55: mezcla de instrucciones add 20 %, addi 20 %, not 0 %, beq 25 %, lw 25 %, sw 10 %. Con pipeline, ¿en qué **porcentaje** de los ciclos se usa la memoria de datos?", ok: 35, exp: "Solo lw y sw la usan: 25 + 10 = 35 %. Y aun así, su latencia de 250 ps fija el ciclo para todas." },
+      { t: "quiz", q: "Si pudieras mejorar un 10 % la latencia de **un** componente, ¿cuál elegirías y qué speedup conseguirías?", ops: ["La memoria de datos: 250 → 225 ps; el ciclo pasa a 225 y el speedup es 250 / 225 ≈ 1,11", "La ALU: 90 → 81, speedup 1,11", "El sumador: es el más usado"], ok: 0, exp: "Solo acelerar el **cuello de botella** acorta el ciclo. Mejorar la ALU no cambia nada porque la etapa MEM sigue tardando 250." }
+    ]},
+    { id: "n3", titulo: "Registros entre etapas", icono: "🚧", ejercicios: [
+      { t: "quiz", q: "¿Para qué sirven los **registros de pipeline** (IF/ID, ID/EX, EX/MEM, MEM/WB)?", ops: ["Guardan lo que produjo una etapa para que la siguiente lo use en el ciclo siguiente, mientras la etapa anterior ya trabaja con otra instrucción", "Son registros extra para el programador", "Guardan el PC"], ok: 0, exp: "Son el QC de la misión 1 a lo grande: cada etapa deja su resultado en un registro en el flanco. Sin ellos, las instrucciones se mezclarían." },
+      { t: "calcula", q: "¿Cuántos registros de pipeline tiene un pipeline de 5 etapas?", ok: 4, exp: "Uno entre cada dos etapas: IF/ID, ID/EX, EX/MEM, MEM/WB." },
+      { t: "quiz", q: "Diapositiva 67: en la etapa WB de un lw se escribía en un **registro equivocado**. ¿Por qué?", ops: ["El número del registro destino se leía de la instrucción que estaba en ese momento en ID, no de la del lw; hay que llevarlo por los registros de pipeline hasta WB", "La memoria devolvía otro dato", "Faltaba el enable"], ok: 0, exp: "Todo lo que una etapa necesita de la instrucción (datos, señales de control, número de registro) tiene que viajar con ella por los registros de pipeline. Diapositiva 68: datapath corregido." },
+      { t: "quiz", q: "¿Por qué la ISA de MIPS es buena para el pipeline (diap. 58)?", ops: ["Instrucciones del mismo tamaño, pocos formatos, memoria solo en lw/sw y accesos alineados: cada etapa sabe qué hacer sin esperar", "Porque tiene muchas instrucciones", "Porque es antigua"], ok: 0, exp: "En x86 una instrucción mide de 1 a 17 bytes: hasta no decodificarla no sabes dónde empieza la siguiente. MIPS fue diseñada pensando en esto." },
+      { t: "quiz", q: "Las **señales de control** de una instrucción (RegWrite, MemRead…) se generan en ID. ¿Cómo llegan a MEM y WB?", ops: ["Viajan por los registros de pipeline junto con los datos, y cada etapa se queda con las suyas", "Se recalculan en cada etapa", "Se guardan en el PC"], ok: 0, exp: "Diapositivas 72-73: el control del pipeline es el mismo de la misión 3, pero las señales se van soltando etapa a etapa." },
+      { t: "tabla", q: "En el ciclo 5 de tres instrucciones sin paradas (I1 entra en c1), marca con 1 qué etapa ocupa cada una.", cols: ["IF", "ID", "EX", "MEM", "WB"], rotulo: "", rotulos: ["I1", "I2", "I3"], filas: [[null, null, null, null, null], [null, null, null, null, null], [null, null, null, null, null]], sol: [[0, 0, 0, 0, 1], [0, 0, 0, 1, 0], [0, 0, 1, 0, 0]], exp: "Diagrama de un solo ciclo: cada etapa está ocupada por una instrucción distinta. IF e ID estarían con I4 e I5 si las hubiera." }
+    ]}
+  ],
+  duelo: [
+    { q: "IF significa…", ops: ["Instruction Fetch", "Input Function", "Integer Format"], ok: 0 },
+    { q: "WB significa…", ops: ["Write Back", "Wait Bus", "Word Bit"], ok: 0 },
+    { q: "Etapa que usa la ALU", ops: ["EX", "ID", "MEM"], ok: 0, mono: true },
+    { q: "Etapa que lee registros", ops: ["ID", "IF", "WB"], ok: 0, mono: true },
+    { q: "3 instrucciones, 5 etapas, sin paradas", ops: ["7 ciclos", "15", "5"], ok: 0, mono: true },
+    { q: "Ciclo del pipeline = …", ops: ["La etapa más lenta", "La suma de etapas", "La instrucción más lenta"], ok: 0 },
+    { q: "Ciclo del monociclo = …", ops: ["La instrucción más lenta", "La etapa más lenta", "200 ps"], ok: 0 },
+    { q: "Speedup máximo con 5 etapas", ops: ["5", "10", "2"], ok: 0, mono: true },
+    { q: "800 ps / 200 ps =", ops: ["4", "5", "8"], ok: 0, mono: true },
+    { q: "La latencia con pipeline…", ops: ["No baja", "Se divide por 5", "Es 0"], ok: 0 },
+    { q: "Registros de pipeline en 5 etapas", ops: ["4", "5", "10"], ok: 0, mono: true },
+    { q: "Etapa más lenta (diap. 54)", ops: ["MEM (250 ps)", "IF (200)", "EX (90)"], ok: 0 },
+    { q: "lw y sw son el 35 % → mem. datos usada el…", ops: ["35 % de los ciclos", "100 %", "50 %"], ok: 0 },
+    { q: "Mejorar un 10 % la mem. datos: speedup", ops: ["1,11", "1,5", "2"], ok: 0, mono: true },
+    { q: "Diagrama multiciclo muestra…", ops: ["Instrucciones a lo largo del tiempo", "Un solo ciclo", "El datapath"], ok: 0 },
+    { q: "x86 tiene instrucciones de…", ops: ["1 a 17 bytes", "4 bytes", "2 bytes"], ok: 0 },
+    { q: "El número de registro destino viaja hasta…", ops: ["WB", "ID", "IF"], ok: 0, mono: true },
+    { q: "Lavandería: pipeline gana en…", ops: ["Productividad", "Latencia", "Nada"], ok: 0 },
+    { q: "Ciclo 3 con 3 instrucciones: I1 está en", ops: ["EX", "ID", "MEM"], ok: 0, mono: true },
+    { q: "Etapa de la memoria de datos", ops: ["MEM", "EX", "WB"], ok: 0, mono: true }
+  ]
+};
+</script>
+<script>
+(function(){
+"use strict";
+var KEY="arq_t"+MISION.tema+"_m"+MISION.num;
+var est=load()||{pts:0,hechos:{},mejorRacha:0,mejorDuelo:0};
+var racha=0, pantalla="home";
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(est))}catch(e){}}
+function $(s){return document.querySelector(s)}
+function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==="on")for(var ev in attrs.on)e.addEventListener(ev,attrs.on[ev]);else if(k==="html")e.innerHTML=attrs[k];else e.setAttribute(k,attrs[k]);}
+ (kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
+function md(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>")}
+function fmtCode(src,hlLine){var out="";src.split("\n").forEach(function(l,i){var e=l.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/(#.*)$/,'<span class="c">$1</span>').replace(/^(\w+:)/,'<span class="lbl">$1</span>');out+=(i===hlLine?'<span class="hl">':'')+e+(i===hlLine?'</span>':'')+"\n"});return '<pre>'+out.replace(/\n$/,"")+'</pre>'}
+function hdr(){$("#hpts").textContent=est.pts+" pt";$("#hracha").textContent="🔥 "+racha}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+
+// ------------------------------------------------------------ pantallas
+function home(){pantalla="home";$("#back").style.visibility="hidden";$("#htitle").textContent="Tema "+MISION.tema+" · Misión "+MISION.num;
+ var app=$("#app");app.innerHTML="";
+ app.appendChild(h("div",{class:"card"},[h("span",{class:"tag"},["MISIÓN "+MISION.num]),h("h1",{},[MISION.titulo]),h("p",{html:md(MISION.intro)}),
+   h("p",{class:"mut"},["Mejor racha: "+est.mejorRacha+" · Mejor duelo: "+est.mejorDuelo+" pt"])]));
+ MISION.niveles.forEach(function(nv,i){var hechos=nv.ejercicios.filter(function(e,k){return est.hechos[nv.id+"_"+k]}).length;
+   app.appendChild(h("div",{class:"card nivel",on:{click:function(){nivel(i)}}},[h("div",{class:"ic"},[nv.icono]),h("div",{class:"n"},[h("b",{},[nv.titulo]),h("span",{class:"prog"},[hechos+" / "+nv.ejercicios.length+(hechos===nv.ejercicios.length?" ✓":"")])]),h("span",{},["›"])]))});
+ app.appendChild(h("div",{class:"card nivel",on:{click:duelo}},[h("div",{class:"ic"},["⚡"]),h("div",{class:"n"},[h("b",{},["Duelo de 60 segundos"]),h("span",{class:"prog"},["Preguntas rápidas de toda la misión"])]),h("span",{},["›"])]));
+ app.appendChild(h("p",{class:"mut",style:"text-align:center"},["Añádela a la pantalla de inicio (Compartir → Añadir a inicio) y funciona sin conexión."]));
+ app.appendChild(h("button",{class:"btn sec",on:{click:function(){if(confirm("¿Borrar puntos y progreso de esta misión?")){est={pts:0,hechos:{},mejorRacha:0,mejorDuelo:0};save();home();hdr()}}}},["Reiniciar progreso"]));
+ hdr()}
+
+function nivel(i){var nv=MISION.niveles[i],k=0;pantalla="nivel";$("#back").style.visibility="visible";$("#htitle").textContent=nv.titulo;
+ // empieza por el primero no hecho
+ while(k<nv.ejercicios.length&&est.hechos[nv.id+"_"+k])k++; if(k>=nv.ejercicios.length)k=0;
+ function paso(){var app=$("#app");app.innerHTML="";
+   if(k>=nv.ejercicios.length){app.appendChild(h("div",{class:"card"},[h("h2",{},["Nivel completado"]),h("div",{class:"big"},["🏁"]),h("p",{},["Racha actual: "+racha+" · Puntos: "+est.pts]),h("button",{class:"btn",on:{click:home}},["Volver a la misión"])]));return}
+   var bar=h("div",{class:"barra"},[h("i",{style:"width:"+Math.round(100*k/nv.ejercicios.length)+"%"})]);app.appendChild(bar);
+   var ej=nv.ejercicios[k];
+   ejercicio(ej,app,function(ok){if(ok){est.hechos[nv.id+"_"+k]=1;save()}},function(){k++;paso()})}
+ paso()}
+
+// ------------------------------------------------------------ puntuación
+function acierto(intentos){var p=intentos===1?10:(intentos===2?5:2);est.pts+=p;racha++;if(racha>est.mejorRacha)est.mejorRacha=racha;save();hdr();return p}
+function fallo(){racha=0;hdr()}
+
+// ------------------------------------------------------------ tipos de ejercicio
+var TIPOS={};
+function feedback(cont,ok,txt,exp,p){var f=h("div",{class:"fb "+(ok?"ok":"bad")},[h("b",{},[ok?"Correcto"+(p?" · +"+p+" pt":""):"No es eso"]),h("span",{html:md(txt||"")})]);if(exp&&ok)f.appendChild(h("div",{class:"exp",html:md(exp)}));cont.appendChild(f);return f}
+
+// quiz: opciones A/B/C/D o V/F
+TIPOS.quiz=function(ej,cont,onRes,onNext){var intentos=0,card=h("div",{class:"card"});cont.appendChild(card);
+ card.appendChild(h("span",{class:"tag"},[ej.ops.length===2&&/^(Verdadero|Falso)$/.test(ej.ops[0])?"VERDADERO O FALSO":"ELIGE"]));
+ card.appendChild(h("p",{html:md(ej.q)}));if(ej.code)card.appendChild(h("div",{html:fmtCode(ej.code)}));
+ var orden=ej.fijo?ej.ops.map(function(o,i){return i}):shuffle(ej.ops.map(function(o,i){return i}));
+ var grid=h("div",{class:"ops"+(ej.ops.length===2?" c2":"")});card.appendChild(grid);var fin=false;
+ orden.forEach(function(i){var b=h("button",{class:"op"+(ej.mono?" mono":""),html:md(ej.ops[i])});b.addEventListener("click",function(){if(fin)return;intentos++;
+   if(i===ej.ok){fin=true;b.classList.add("ok");var p=acierto(intentos);feedback(card,true,"",ej.exp,p);onRes(true);card.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]))}
+   else{b.classList.add("bad");b.disabled=true;fallo();feedback(card,false,ej.pista||"Prueba otra.",null)}});grid.appendChild(b)})};
+
+// registro: elegir un registro entre chips
+TIPOS.registro=function(ej,cont,onRes,onNext){ej=Object.assign({},ej,{t:"quiz",mono:true,ops:ej.ops||["$zero","$v0","$a0","$t0","$s0","$sp","$ra","$gp"],ok:(ej.ops||["$zero","$v0","$a0","$t0","$s0","$sp","$ra","$gp"]).indexOf(ej.okr),fijo:true});TIPOS.quiz(ej,cont,onRes,onNext)};
+
+// calcula: respuesta numérica
+TIPOS.calcula=function(ej,cont,onRes,onNext){var intentos=0,card=h("div",{class:"card"});cont.appendChild(card);
+ card.appendChild(h("span",{class:"tag"},["CALCULA"]));card.appendChild(h("p",{html:md(ej.q)}));if(ej.code)card.appendChild(h("div",{html:fmtCode(ej.code)}));
+ var inp=h("input",{class:"num",type:"text",inputmode:ej.hex?"text":"numeric",placeholder:ej.hex?"0x…":"número",autocomplete:"off"});card.appendChild(inp);
+ var fin=false,btn=h("button",{class:"btn",on:{click:comprobar}},["Comprobar"]);card.appendChild(btn);
+ inp.addEventListener("keydown",function(e){if(e.key==="Enter")comprobar()});
+ function parse(s){s=s.trim().toLowerCase().replace(/\s+/g,"");if(/^-?0x[0-9a-f]+$/.test(s))return parseInt(s,16);if(/^-?\d+$/.test(s))return parseInt(s,10);return NaN}
+ function comprobar(){if(fin)return;var v=parse(inp.value);if(isNaN(v))return;intentos++;
+   if(v===ej.ok||(ej.ok<0&&(v>>>0)===(ej.ok>>>0))){fin=true;inp.disabled=true;btn.remove();var p=acierto(intentos);feedback(card,true,"",ej.exp,p);onRes(true);card.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]))}
+   else{fallo();var f=feedback(card,false,intentos>=2&&ej.pista?ej.pista:"Vuelve a intentarlo.",null);setTimeout(function(){f.remove()},2500)}}};
+
+// predice: traza con predicción del registro (o de la posición de memoria) que cambia en cada paso
+TIPOS.predice=function(ej,cont,onRes,onNext){var prog=MIPS.assemble(ej.code);if(prog.errors.length){cont.appendChild(h("div",{class:"card"},["Error en el ejercicio: "+prog.errors.join("; ")]));return}
+ var res=MIPS.run(prog,{regs:ej.regs||{},mem:ej.mem||{},fullRegs:true}),pasos=res.trace.filter(function(t){return Object.keys(t.chg).length||t.mem||t.out});
+ if(ej.pasos)pasos=pasos.slice(0,ej.pasos);
+ var card=h("div",{class:"card"});cont.appendChild(card);card.appendChild(h("span",{class:"tag"},["PREDICE · paso a paso"]));
+ if(ej.q)card.appendChild(h("p",{html:md(ej.q)}));
+ var regsNow=Object.assign({},ej.regs||{}),memNow=Object.assign({},ej.mem||{}),codeBox=h("div"),regBox=h("div",{class:"regs"}),memBox=h("div",{class:"regs"}),preg=h("div");
+ card.appendChild(codeBox);card.appendChild(regBox);if(Object.keys(memNow).length||pasos.some(function(t){return t.mem}))card.appendChild(memBox);card.appendChild(preg);
+ var i=0,aciertosTotal=0,fallosTotal=0,ultimo=null,ultimoMem=null;
+ function fmtVal(v){v=v|0;return (v>=65536||v<=-65536)&&ej.hex!==false?MIPS.toHex(v):String(v)}
+ function parseVal(s){s=s.trim().toLowerCase().replace(/\s+/g,"");if(/^-?0x[0-9a-f]+$/.test(s))return parseInt(s,16)|0;if(/^-?\d+$/.test(s))return parseInt(s,10)|0;return NaN}
+ function regsVista(ch){regBox.innerHTML="";var lista=ej.ver||Object.keys(regsNow);lista.forEach(function(r){regBox.appendChild(h("div",{class:ch&&r in ch?"ch":""},[h("small",{},[r]),fmtVal(r in regsNow?regsNow[r]:0)]))});
+   memBox.innerHTML="";Object.keys(memNow).map(Number).sort(function(a,b){return a-b}).forEach(function(a){memBox.appendChild(h("div",{class:ultimoMem===a?"ch":""},[h("small",{},["mem["+(ej.memHex?MIPS.toHex(a):a)+"]"]),fmtVal(memNow[a])]))})}
+ function avanzar(t){ultimo=t.chg;ultimoMem=t.mem?t.mem.addr:null;Object.assign(regsNow,t.chg);if(t.mem)memNow[t.mem.addr]=t.mem.val;i++;mostrar()}
+ function mostrar(){if(i>=pasos.length){preg.innerHTML="";var ok=fallosTotal===0;var p=ok?acierto(1):(aciertosTotal>fallosTotal?acierto(2):(fallo(),0));feedback(preg,true,"Traza terminada: "+aciertosTotal+" aciertos, "+fallosTotal+" fallos.",ej.exp,p);onRes(true);preg.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]));codeBox.innerHTML=fmtCode(ej.code,-1);regsVista(ultimo);return}
+   var t=pasos[i];codeBox.innerHTML=fmtCode(ej.code,t.line);regsVista(ultimo);preg.innerHTML="";
+   var reg=Object.keys(t.chg)[0],esperado,etiqueta;
+   if(reg){esperado=t.chg[reg];etiqueta=reg}else if(t.mem){esperado=t.mem.val;etiqueta="mem["+(ej.memHex?MIPS.toHex(t.mem.addr):t.mem.addr)+"]"}
+   if(!reg&&!t.mem){preg.appendChild(h("p",{html:"Esta instrucción imprime: <code>"+md(t.out)+"</code>"}));preg.appendChild(h("button",{class:"btn",on:{click:function(){avanzar(t)}}},["Siguiente paso"]));return}
+   preg.appendChild(h("p",{html:reg?"Se ejecuta la línea resaltada. ¿Qué valor tendrá <code>"+reg+"</code>?":"Se ejecuta la línea resaltada (un <code>sw</code>). ¿Qué valor queda en <code>"+etiqueta+"</code>?"}));
+   var inp=h("input",{class:"num",type:"text",inputmode:"text",placeholder:etiqueta+" = ?",autocomplete:"off",autocapitalize:"off"});preg.appendChild(inp);var intentos=0,fin=false;
+   var btn=h("button",{class:"btn",on:{click:comprobar}},["Comprobar"]);preg.appendChild(btn);inp.focus();inp.addEventListener("keydown",function(e){if(e.key==="Enter")comprobar()});
+   function comprobar(){if(fin)return;var v=parseVal(inp.value);if(isNaN(v))return;intentos++;
+     if(v===esperado){fin=true;aciertosTotal++;inp.disabled=true;btn.remove();racha++;hdr();var f=feedback(preg,true,etiqueta+" = "+fmtVal(v),null);f.appendChild(h("button",{class:"btn",on:{click:function(){avanzar(t)}}},["Siguiente paso"]))}
+     else{if(intentos>=2){fin=true;fallosTotal++;fallo();inp.disabled=true;btn.remove();var f2=feedback(preg,false,"Era "+etiqueta+" = "+fmtVal(esperado)+".",null);f2.appendChild(h("button",{class:"btn",on:{click:function(){avanzar(t)}}},["Siguiente paso"]))}
+       else{var f3=feedback(preg,false,"Otra vez. "+(ej.pista||""),null);setTimeout(function(){f3.remove()},2000)}}}}
+ regsVista(null);mostrar()};
+
+// construye: ordenar líneas (con distractores); se valida ejecutando contra el programa de referencia
+TIPOS.construye=function(ej,cont,onRes,onNext){var card=h("div",{class:"card"});cont.appendChild(card);card.appendChild(h("span",{class:"tag"},["CONSTRUYE"]));card.appendChild(h("p",{html:md(ej.q)}));
+ var todas=shuffle(ej.lineas.concat(ej.extra||[])),usadas=[],intentos=0,fin=false;
+ var progBox=h("div",{class:"prog-lines"}),chips=h("div",{class:"chips"});card.appendChild(h("p",{class:"mut"},["Toca las instrucciones en orden. Toca una línea del programa para quitarla."]));card.appendChild(progBox);card.appendChild(chips);
+ var btn=h("button",{class:"btn",on:{click:comprobar}},["Ejecutar y comprobar"]);card.appendChild(btn);var fbBox=h("div");card.appendChild(fbBox);
+ function pintar(){progBox.innerHTML="";if(!usadas.length)progBox.appendChild(h("div",{class:"vacio"},["(vacío)"]));usadas.forEach(function(idx,pos){progBox.appendChild(h("div",{on:{click:function(){if(fin)return;usadas.splice(pos,1);pintar()}}},[todas[idx]]))});
+   chips.innerHTML="";todas.forEach(function(l,idx){var used=usadas.indexOf(idx)>=0;chips.appendChild(h("button",{class:"chip"+(used?" used":""),on:{click:function(){if(fin||used)return;usadas.push(idx);pintar()}}},[l]))})}
+ function envolver(cuerpo){return (ej.pre?ej.pre+"\n":"")+cuerpo+(ej.post?"\n"+ej.post:"")}
+ if(ej.pre)card.insertBefore(h("div",{html:"<p class='mut'>Este código ya está escrito (llama a lo que construyes):</p>"+fmtCode(ej.pre)}),progBox);
+ function comprobar(){if(fin||!usadas.length)return;intentos++;fbBox.innerHTML="";var src=envolver(usadas.map(function(i){return todas[i]}).join("\n"));
+   var p=MIPS.assemble(src);if(p.errors.length){fallo();feedback(fbBox,false,"No ensambla: "+p.errors[0],null);return}
+   var ref=MIPS.assemble(envolver(ej.ref)),casos=ej.casos||[{}],malos=[];
+   casos.forEach(function(c){var regs=c.regs||c,mem=c.mem||{};var a=MIPS.run(p,{regs:regs,mem:mem}),b=MIPS.run(ref,{regs:regs,mem:mem});
+     if(a.error){malos.push("Error: "+a.error);return}
+     (ej.salida||[]).forEach(function(r){if(a.regs[r]!==b.regs[r])malos.push("Con "+JSON.stringify(regs)+" tu "+r+" = "+a.regs[r]+" y debía ser "+b.regs[r])});
+     (ej.salidaMem||[]).forEach(function(ad){if((a.mem[ad]||0)!==(b.mem[ad]||0))malos.push("Memoria["+ad+"] = "+(a.mem[ad]||0)+" y debía ser "+(b.mem[ad]||0))});
+     if(ej.out!==undefined&&a.out!==b.out)malos.push("Imprime \""+a.out+"\" y debía imprimir \""+b.out+"\"")});
+   if(!malos.length){fin=true;btn.remove();var pts=acierto(intentos);var extra=usadas.length>ej.lineas.length?" (funciona, aunque con "+(usadas.length-ej.lineas.length)+" instrucción de más)":"";feedback(fbBox,true,"Tu programa da el mismo resultado que el de referencia en todos los casos"+extra+".",ej.exp,pts);onRes(true);fbBox.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]))}
+   else{fallo();feedback(fbBox,false,malos[0]+(intentos>=2&&ej.pista?" · Pista: "+ej.pista:""),null)}}
+ pintar()};
+
+// ensambla: rellenar los campos del código máquina
+TIPOS.ensambla=function(ej,cont,onRes,onNext){var enc=MIPS.encode(ej.instr),card=h("div",{class:"card"});cont.appendChild(card);card.appendChild(h("span",{class:"tag"},["ENSAMBLA A MANO"]));
+ card.appendChild(h("p",{html:md(ej.q||"Rellena los campos (en decimal) del código máquina de:")}));card.appendChild(h("div",{html:fmtCode(ej.instr)}));
+ var inputs={},grid=h("div",{class:"ops c3"});enc.campos.forEach(function(c){var inp=h("input",{class:"num",type:"text",inputmode:"numeric",placeholder:c.nombre,style:"margin:0;font-size:17px"});inputs[c.nombre]=inp;grid.appendChild(h("div",{},[h("small",{class:"mut"},[c.nombre+" ("+c.bits.length+" b)"]),inp]))});card.appendChild(grid);
+ var intentos=0,fin=false,btn=h("button",{class:"btn",on:{click:comprobar}},["Comprobar"]);card.appendChild(btn);var fb=h("div");card.appendChild(fb);
+ function comprobar(){if(fin)return;intentos++;fb.innerHTML="";var mal=[];enc.campos.forEach(function(c){var v=parseInt(inputs[c.nombre].value,10);if(v!==c.valor){mal.push(c.nombre);inputs[c.nombre].style.borderColor="var(--bad)"}else inputs[c.nombre].style.borderColor="var(--ok)"});
+   if(!mal.length){fin=true;btn.remove();var p=acierto(intentos);feedback(fb,true,"Código máquina: `"+enc.hex+"`\n`"+enc.campos.map(function(c){return c.bits}).join(" ")+"`",ej.exp,p);onRes(true);fb.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]))}
+   else{fallo();feedback(fb,false,"Revisa: "+mal.join(", ")+(intentos>=2&&ej.pista?" · "+ej.pista:""),null)}}};
+
+// tabla: tabla de verdad o diagrama de tiempos; las celdas con null se rellenan tocando (vacío → 0 → 1 → 0)
+TIPOS.tabla=function(ej,cont,onRes,onNext){var card=h("div",{class:"card"});cont.appendChild(card);card.appendChild(h("span",{class:"tag"},[ej.tag||"COMPLETA LA TABLA"]));card.appendChild(h("p",{html:md(ej.q)}));
+ if(ej.code)card.appendChild(h("div",{html:fmtCode(ej.code)}));
+ var estado=ej.filas.map(function(f){return f.map(function(v){return v})}),celdas=[],intentos=0,fin=false;
+ var tbl=h("table",{class:"tv"}),thead=h("tr");ej.cols.forEach(function(c){thead.appendChild(h("th",{html:md(c)}))});tbl.appendChild(thead);
+ ej.filas.forEach(function(f,i){var tr=h("tr");if(ej.rotulos)tr.appendChild(h("th",{},[String(ej.rotulos[i])]));f.forEach(function(v,j){var td=h("td",{class:v===null?"edit":""},[v===null?"?":String(v)]);if(v===null){td.addEventListener("click",function(){if(fin)return;var cur=estado[i][j];estado[i][j]=cur===null?0:(cur===0?1:0);td.textContent=String(estado[i][j]);td.classList.remove("bad")});celdas.push([i,j,td])}tr.appendChild(td)});tbl.appendChild(tr)});
+ if(ej.rotulos)thead.insertBefore(h("th",{},[ej.rotulo||""]),thead.firstChild);
+ card.appendChild(h("div",{class:"tvwrap"},[tbl]));card.appendChild(h("p",{class:"mut"},["Toca cada \"?\" para ponerlo a 0 o a 1."]));
+ var btn=h("button",{class:"btn",on:{click:comprobar}},["Comprobar"]);card.appendChild(btn);var fb=h("div");card.appendChild(fb);
+ function comprobar(){if(fin)return;var vacias=celdas.filter(function(c){return estado[c[0]][c[1]]===null}).length;if(vacias){fb.innerHTML="";feedback(fb,false,"Faltan "+vacias+" celdas por rellenar.",null);return}intentos++;fb.innerHTML="";var mal=0;
+   celdas.forEach(function(c){var ok=estado[c[0]][c[1]]===ej.sol[c[0]][c[1]];c[2].classList.toggle("bad",!ok);c[2].classList.toggle("ok",ok);if(!ok)mal++});
+   if(!mal){fin=true;btn.remove();var p=acierto(intentos);feedback(fb,true,"Tabla correcta.",ej.exp,p);onRes(true);fb.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]))}
+   else if(intentos>=3){fin=true;btn.remove();fallo();celdas.forEach(function(c){c[2].textContent=String(ej.sol[c[0]][c[1]]);c[2].classList.remove("bad");c[2].classList.add("ok")});var f2=feedback(fb,false,"Esta es la tabla correcta. "+(ej.pista||""),null);f2.appendChild(h("div",{class:"exp",html:md(ej.exp||"")}));onRes(true);fb.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]))}
+   else{fallo();feedback(fb,false,mal+" celda"+(mal>1?"s":"")+" en rojo. "+(intentos>=2&&ej.pista?ej.pista:"Corrígelas y vuelve a comprobar."),null)}}};
+
+function ejercicio(ej,cont,onRes,onNext){var f=TIPOS[ej.t];if(!f){cont.appendChild(h("div",{class:"card"},["Tipo desconocido: "+ej.t]));return}f(ej,cont,onRes,onNext)}
+
+// ------------------------------------------------------------ duelo 60 s
+function duelo(){pantalla="duelo";$("#back").style.visibility="visible";$("#htitle").textContent="Duelo de 60 s";
+ var pool=shuffle(MISION.duelo.map(function(i){return i})),app=$("#app"),pts=0,t=60,timer=null,k=0;
+ app.innerHTML="";var tm=h("div",{class:"timer"},["60"]),sc=h("div",{class:"big"},["0"]),box=h("div");app.appendChild(h("div",{class:"card"},[tm,sc]));app.appendChild(box);
+ function fin(){clearInterval(timer);box.innerHTML="";if(pts>est.mejorDuelo)est.mejorDuelo=pts;est.pts+=pts;save();hdr();box.appendChild(h("div",{class:"card"},[h("h2",{},["Tiempo"]),h("p",{},["Has hecho "+pts+" puntos (mejor: "+est.mejorDuelo+")."]),h("button",{class:"btn",on:{click:duelo}},["Otra vez"]),h("button",{class:"btn sec",on:{click:home}},["Volver"])]))}
+ timer=setInterval(function(){t--;tm.textContent=String(t);if(t<=0)fin()},1000);
+ function sig(){if(k>=pool.length)k=0;var q=pool[k++];box.innerHTML="";var card=h("div",{class:"card"});box.appendChild(card);card.appendChild(h("p",{html:md(q.q)}));if(q.code)card.appendChild(h("div",{html:fmtCode(q.code)}));
+   var grid=h("div",{class:"ops"+(q.ops.length===2?" c2":"")});card.appendChild(grid);var done=false;
+   shuffle(q.ops.map(function(o,i){return i})).forEach(function(i){var b=h("button",{class:"op"+(q.mono?" mono":""),html:md(q.ops[i])});b.addEventListener("click",function(){if(done)return;done=true;if(i===q.ok){pts+=3;b.classList.add("ok")}else{pts=Math.max(0,pts-1);b.classList.add("bad")}sc.textContent=String(pts);setTimeout(sig,i===q.ok?350:900)});grid.appendChild(b)})}
+ sig()}
+
+$("#back").addEventListener("click",home);
+home();
+})();
+</script>
+</body>
+</html>
