@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0500e6">
+<title>Trazas MIPS · móvil</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#111;--mut:#666;--acc:#0500e6;--accp:#e6e5ff;--ok:#1a8f3c;--okp:#e2f5e8;--bad:#c62828;--badp:#fde7e7;--amb:#b26a00;--ambp:#fff3dc;--bor:#e0e0e8;--code:#14151f;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1016;--card:#1a1b24;--tx:#f0f0f4;--mut:#9a9aa8;--acc:#7b7cff;--accp:#262660;--ok:#4cd27a;--okp:#15351f;--bad:#ff6b6b;--badp:#3d1a1a;--amb:#ffbf47;--ambp:#3a2c10;--bor:#2c2d3a;--code:#0b0c12}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+header{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;align-items:center;gap:8px}
+header b{font-size:15px;white-space:nowrap}
+header select{flex:1;min-width:0;font-size:14px;padding:7px 6px;border-radius:9px;border:0;background:#fff;color:#111}
+main{padding:10px 10px calc(84px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--bor);border-radius:14px;padding:10px;margin-bottom:10px}
+h2{font-size:12px;margin:0 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.5px}
+p{margin:4px 0}.mut{color:var(--mut);font-size:13px}
+code{font-family:var(--mono);background:var(--accp);padding:1px 4px;border-radius:5px;font-size:13px}
+#vista pre{background:var(--code);color:#e8e8f0;padding:8px 10px;border-radius:10px;overflow:auto;margin:0;font:12.5px/1.5 var(--mono);max-height:38vh}
+pre .ln{display:block;padding:0 4px;margin:0 -4px;border-radius:4px;white-space:pre}
+pre .ln.cur{background:#2a2b6a;outline:2px solid #7b7cff}
+pre .ln.next{background:#1f3a2a}
+pre .n{color:#666;display:inline-block;width:1.8em;text-align:right;margin-right:6px;user-select:none}
+pre .lbl{color:#8ad}pre .c{color:#7a7a90}
+pre .dir{color:#b9a86a;display:inline-block;width:7.2em;margin-right:8px;user-select:none;font-size:.9em}
+pre .ln.cur .dir{color:#ffd166;font-weight:700}
+textarea{width:100%;min-height:220px;font:13px/1.5 var(--mono);background:var(--code);color:#e8e8f0;border:2px solid var(--acc);border-radius:10px;padding:8px;resize:vertical}
+.btn{border:0;border-radius:12px;padding:12px 10px;font-size:15px;font-weight:700;background:var(--acc);color:#fff}
+.btn.sec{background:var(--accp);color:var(--acc)}.btn:disabled{opacity:.4}
+.ctrl{display:flex;gap:8px;margin-top:8px}.ctrl .btn{flex:1}
+.estado{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:13px;color:var(--mut);gap:8px;flex-wrap:wrap}
+.expl{background:var(--ambp);color:var(--tx);border-left:4px solid var(--amb);padding:8px 10px;border-radius:0 10px 10px 0;margin-top:8px;font-size:14px;min-height:44px}
+.expl b{color:var(--amb)}
+.expl .hecho{padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed var(--amb)}
+.expl .sig b{color:var(--ok)}.expl .sig{opacity:.92}
+.expl .mn{display:block;color:var(--mut);font-size:13px;margin:3px 0}
+.expl .efecto{display:block;margin-top:3px;font-weight:600}
+.tabs{display:flex;gap:4px;margin-bottom:8px}
+.tabs button{flex:1;border:0;border-radius:10px;padding:9px 4px;font-size:13px;font-weight:600;background:var(--bg);color:var(--mut)}
+.tabs button.on{background:var(--acc);color:#fff}
+.pane{display:none}.pane.on{display:block}
+.regs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-family:var(--mono);font-size:13px}
+.regs div{background:var(--accp);border-radius:8px;padding:5px 4px;text-align:center;overflow:hidden}
+.regs div.ch{background:var(--ambp);color:var(--amb);font-weight:700;outline:2px solid var(--amb)}
+.regs div.dim{opacity:.45}
+.regs small{display:block;color:var(--mut);font-size:11px}
+.regs input{width:100%;font:13px var(--mono);text-align:center;border:1px solid var(--bor);border-radius:6px;padding:3px;background:var(--card);color:var(--tx)}
+.mem div{display:flex;gap:8px;align-items:center;font-family:var(--mono);font-size:13px;padding:5px 0;border-bottom:1px dashed var(--bor)}
+.mem div.ch{color:var(--amb);font-weight:700}
+.mem input,.memin{font:13px var(--mono);border:1px solid var(--bor);border-radius:6px;padding:5px;background:var(--card);color:var(--tx);width:7em}
+.salida{background:var(--code);color:#9f9;font:14px var(--mono);padding:10px;border-radius:10px;min-height:40px;white-space:pre-wrap}
+.err{background:var(--badp);color:var(--bad);padding:8px 10px;border-radius:8px;margin-top:8px;font-size:13px}
+.toggle{font-size:13px;color:var(--mut)}.toggle input{vertical-align:middle}
+.hidden{display:none}
+.fila{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--bor);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px}
+.barra .btn{flex:1;padding:12px 4px;font-size:14px}
+.barra .btn.paso{flex:1.6;font-size:16px}
+</style>
+</head>
+<body>
+<header><b>Trazas</b><select id="sel"><option>Cargando programas…</option></select></header>
+<main>
+<section class="card">
+  <h2 id="titulo">Programa</h2>
+  <p class="mut" id="desc">Si esta frase no desaparece, el JavaScript no se ha ejecutado: la vista previa de Archivos, WhatsApp o Mail del iPhone no lo permite. Abre el fichero en <b>Safari</b> (por ejemplo, sirviéndolo desde el ordenador o subiéndolo a una web).</p>
+  <div id="vista"></div>
+  <div class="estado"><span id="estado"></span><label class="toggle"><input type="checkbox" id="hex"> hex</label> <label class="toggle"><input type="checkbox" id="dirs" checked> dirs</label></div>
+  <div class="expl" id="expl"></div>
+  <div class="err hidden" id="err"></div>
+</section>
+<section class="card">
+  <div class="tabs"><button class="on" data-p="pRegs">Registros</button><button data-p="pMem">Memoria</button><button data-p="pOut">Salida</button><button data-p="pEdit">Editar</button></div>
+  <div class="pane on" id="pRegs"><label class="toggle"><input type="checkbox" id="todos"> los 32</label> <span class="mut">· en el paso 0 toca un valor para cambiarlo</span><div class="regs" id="regs" style="margin-top:6px"></div></div>
+  <div class="pane" id="pMem"><div class="mem" id="mem"></div><div class="fila" id="memAdd"><input id="memA" placeholder="dirección" class="memin"><input id="memV" placeholder="valor" class="memin"><button class="btn sec" id="btnMem">Añadir</button></div></div>
+  <div class="pane" id="pOut"><div class="salida" id="salida"></div></div>
+  <div class="pane" id="pEdit"><div id="editor"><textarea id="ta" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+    <div class="ctrl"><button class="btn" id="btnCargar">Cargar este código</button><button class="btn sec hidden" id="btnCancelar">Cancelar</button><button class="btn sec hidden" id="btnEditar">Editar</button></div>
+    <p class="mut">Etiquetas con dos puntos, comentarios con #. Instrucciones: add sub addi and or slt sltu sll srl sra lw sw beq bne j jal jr lui ori syscall · pseudo: li la move mul blt bgt ble bge nop · .data .text .word .asciiz</p></div></div>
+</section>
+<p class="mut" style="text-align:center">Compartir → Añadir a pantalla de inicio: funciona sin conexión.</p>
+</main>
+<div class="barra"><button class="btn sec" id="btnReset">⏮</button><button class="btn sec" id="btnAtras">◀</button><button class="btn paso" id="btnPaso">Paso ▶</button><button class="btn sec" id="btnTodo">⏩</button></div>
+<script>/* Simulador MIPS mínimo para el material del Tema 3 (sin dependencias; Node y navegador).
+   Cubre el subconjunto de las diapositivas: aritmética, inmediatos, shifts, lw/sw, saltos, slt*, jal/jr, lui/ori,
+   pseudoinstrucciones (li, la, move, blt, bgt, ble, bge) y syscalls 1 (print int), 4 (print string), 10 (exit).
+   API: MIPS.assemble(texto) -> programa; MIPS.run(programa, opciones) -> {trace, regs, mem, out, error}
+        MIPS.encode(instrTexto) -> {hex, bits, campos} para instrucciones reales (R/I/J). */
+(function (root) {
+  "use strict";
+  var REG_NAMES = ["zero", "at", "v0", "v1", "a0", "a1", "a2", "a3", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7",
+    "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "t8", "t9", "k0", "k1", "gp", "sp", "fp", "ra"];
+  var REG_NUM = {};
+  REG_NAMES.forEach(function (n, i) { REG_NUM["$" + n] = i; REG_NUM["$" + i] = i; });
+  REG_NUM["$s8"] = 30;
+
+  var TEXT_BASE = 0x00400000, DATA_BASE = 0x10010000, GP_INIT = 0x10008000, SP_INIT = 0x7fffeffc;
+
+  // op/funct según el repertorio MIPS32 (las diapositivas usan "special"=0, add=32, lw=35, sw=43, beq=4, bne=5, j=2, addi=8)
+  var R = { add: 32, addu: 33, sub: 34, subu: 35, and: 36, or: 37, xor: 38, nor: 39, slt: 42, sltu: 43, sll: 0, srl: 2, sra: 3, jr: 8, syscall: 12 };
+  var I = { addi: 8, addiu: 9, andi: 12, ori: 13, xori: 14, slti: 10, sltiu: 11, lui: 15, lw: 35, sw: 43, beq: 4, bne: 5 };
+  var J = { j: 2, jal: 3 };
+  var PSEUDO = { li: 1, la: 1, move: 1, blt: 1, bgt: 1, ble: 1, bge: 1, nop: 1, b: 1, mul: 1 };
+
+  function regNum(tok) {
+    if (!(tok in REG_NUM)) throw new Error("Registro desconocido: " + tok);
+    return REG_NUM[tok];
+  }
+  function regName(i) { return "$" + REG_NAMES[i]; }
+  function parseInt32(tok, labels) {
+    tok = String(tok).trim();
+    if (labels && tok in labels) return labels[tok];
+    var m = /^(-?)0x([0-9a-f]+)$/i.exec(tok);
+    if (m) { var v = parseInt(m[2], 16) | 0; return m[1] ? -v : v; }
+    if (/^-?\d+$/.test(tok)) return parseInt(tok, 10) | 0;
+    throw new Error("Número o etiqueta desconocidos: " + tok);
+  }
+  function toHex(n) { return "0x" + ("00000000" + (n >>> 0).toString(16)).slice(-8); }
+  function bits(n, w) { return ("0".repeat(w) + (n >>> 0).toString(2)).slice(-w); }
+
+  // ---------------------------------------------------------------- ensamblador
+  function splitOps(s) {
+    // "rt, off(rs)" -> ["rt","off(rs)"]; respeta cadenas
+    var out = [], cur = "", q = false;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (c === '"') q = !q;
+      if (c === "," && !q) { out.push(cur.trim()); cur = ""; } else cur += c;
+    }
+    if (cur.trim() !== "") out.push(cur.trim());
+    return out;
+  }
+  function unescapeStr(s) { return s.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\\\\/g, "\\"); }
+
+  function assemble(src) {
+    var lines = src.split(/\r?\n/);
+    var instrs = [], labels = {}, data = [], dataAddr = DATA_BASE, seg = "text", errors = [];
+    var pendingLabels = [];
+    for (var ln = 0; ln < lines.length; ln++) {
+      var raw = lines[ln], s = raw.replace(/#.*$/, "").trim();
+      if (!s) continue;
+      // etiquetas (puede haber varias)
+      var m;
+      while ((m = /^([A-Za-z_][\w]*)\s*:\s*/.exec(s))) {
+        pendingLabels.push(m[1]);
+        s = s.slice(m[0].length);
+      }
+      if (!s) continue;
+      if (s[0] === ".") {
+        var dm = /^(\.\w+)\s*(.*)$/.exec(s), dir = dm[1], rest = dm[2];
+        if (dir === ".text") { seg = "text"; }
+        else if (dir === ".data") { seg = "data"; }
+        else if (dir === ".globl" || dir === ".global") { /* ignorar */ }
+        else if (dir === ".word") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          splitOps(rest).forEach(function (t) { data.push({ addr: dataAddr, val: parseInt32(t) }); dataAddr += 4; });
+        } else if (dir === ".space") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          dataAddr += parseInt32(rest);
+        } else if (dir === ".asciiz" || dir === ".ascii") {
+          pendingLabels.forEach(function (l) { labels[l] = dataAddr; }); pendingLabels = [];
+          var str = unescapeStr(rest.trim().replace(/^"|"$/g, "")) + (dir === ".asciiz" ? "\0" : "");
+          for (var k = 0; k < str.length; k++) data.push({ addr: dataAddr++, val: str.charCodeAt(k) & 255, byte: true });
+          while (dataAddr % 4) dataAddr++;
+        } else errors.push("Línea " + (ln + 1) + ": directiva no soportada " + dir);
+        continue;
+      }
+      if (seg !== "text") { errors.push("Línea " + (ln + 1) + ": instrucción fuera de .text"); continue; }
+      var im = /^(\w+)\s*(.*)$/.exec(s);
+      var op = im[1].toLowerCase(), ops = splitOps(im[2]);
+      var addr = TEXT_BASE + instrs.length * 4;
+      pendingLabels.forEach(function (l) { labels[l] = addr; }); pendingLabels = [];
+      instrs.push({ op: op, ops: ops, line: ln, addr: addr, text: s.replace(/\s+/g, " ") });
+    }
+    pendingLabels.forEach(function (l) { labels[l] = TEXT_BASE + instrs.length * 4; });
+    // validación de operandos
+    instrs.forEach(function (ins) {
+      try { decode(ins, labels); } catch (e) { errors.push("Línea " + (ins.line + 1) + ": " + e.message); }
+    });
+    return { instrs: instrs, labels: labels, data: data, errors: errors, src: src, lines: lines };
+  }
+
+  function memOperand(tok) {
+    var m = /^(-?\w*)\s*\(\s*(\$\w+)\s*\)$/.exec(tok);
+    if (!m) throw new Error("Operando de memoria mal formado: " + tok);
+    return { off: m[1] === "" ? "0" : m[1], base: regNum(m[2]) };
+  }
+
+  // Devuelve una forma normalizada {op, rd, rs, rt, imm, target, kind}
+  function decode(ins, labels) {
+    var op = ins.op, o = ins.ops, d = { op: op };
+    function need(n) { if (o.length !== n) throw new Error(op + " necesita " + n + " operandos"); }
+    if (op in R) {
+      if (op === "sll" || op === "srl" || op === "sra") { need(3); d.rd = regNum(o[0]); d.rt = regNum(o[1]); d.shamt = parseInt32(o[2]); d.kind = "R"; }
+      else if (op === "jr") { need(1); d.rs = regNum(o[0]); d.kind = "R"; }
+      else if (op === "syscall") { d.kind = "R"; }
+      else { need(3); d.rd = regNum(o[0]); d.rs = regNum(o[1]); d.rt = regNum(o[2]); d.kind = "R"; }
+    } else if (op in I) {
+      d.kind = "I";
+      if (op === "lw" || op === "sw") { need(2); d.rt = regNum(o[0]); var mo = memOperand(o[1]); d.rs = mo.base; d.imm = parseInt32(mo.off, labels); }
+      else if (op === "lui") { need(2); d.rt = regNum(o[0]); d.imm = parseInt32(o[1]); }
+      else if (op === "beq" || op === "bne") { need(3); d.rs = regNum(o[0]); d.rt = regNum(o[1]); d.target = o[2]; if (!(o[2] in labels)) throw new Error("Etiqueta desconocida: " + o[2]); d.imm = ((labels[o[2]] - (ins.addr + 4)) / 4) | 0; }
+      else { need(3); d.rt = regNum(o[0]); d.rs = regNum(o[1]); d.imm = parseInt32(o[2], labels); }
+    } else if (op in J) {
+      need(1); d.kind = "J"; d.target = o[0]; if (!(o[0] in labels)) throw new Error("Etiqueta desconocida: " + o[0]); d.addr = labels[o[0]];
+    } else if (op in PSEUDO) {
+      d.kind = "P";
+      if (op === "li") { need(2); d.rt = regNum(o[0]); d.imm = parseInt32(o[1], labels); }
+      else if (op === "la") { need(2); d.rt = regNum(o[0]); if (!(o[1] in labels)) throw new Error("Etiqueta desconocida: " + o[1]); d.imm = labels[o[1]]; }
+      else if (op === "move") { need(2); d.rd = regNum(o[0]); d.rs = regNum(o[1]); }
+      else if (op === "mul") { need(3); d.rd = regNum(o[0]); d.rs = regNum(o[1]); d.rt = regNum(o[2]); }
+      else if (op === "nop") { }
+      else if (op === "b") { need(1); d.target = o[0]; if (!(o[0] in labels)) throw new Error("Etiqueta desconocida: " + o[0]); d.addr = labels[o[0]]; }
+      else { need(3); d.rs = regNum(o[0]); d.rt = regNum(o[1]); d.target = o[2]; if (!(o[2] in labels)) throw new Error("Etiqueta desconocida: " + o[2]); d.addr = labels[o[2]]; }
+    } else throw new Error("Instrucción no soportada: " + op);
+    return d;
+  }
+
+  // ---------------------------------------------------------------- código máquina (instrucciones reales)
+  function encode(text, labels, addr) {
+    labels = labels || {}; addr = addr || TEXT_BASE;
+    var s = text.replace(/#.*$/, "").trim(), im = /^(\w+)\s*(.*)$/.exec(s);
+    var ins = { op: im[1].toLowerCase(), ops: splitOps(im[2]), addr: addr };
+    var d = decode(ins, labels);
+    var campos, word;
+    if (d.kind === "R") {
+      var rs = d.rs || 0, rt = d.rt || 0, rd = d.rd || 0, sh = d.shamt || 0;
+      campos = [["op", 0, 6], ["rs", rs, 5], ["rt", rt, 5], ["rd", rd, 5], ["shamt", sh, 5], ["funct", R[d.op], 6]];
+    } else if (d.kind === "I") {
+      campos = [["op", I[d.op], 6], ["rs", d.rs || 0, 5], ["rt", d.rt, 5], ["imm", d.imm & 0xffff, 16]];
+    } else if (d.kind === "J") {
+      campos = [["op", J[d.op], 6], ["addr", (d.addr >>> 2) & 0x3ffffff, 26]];
+    } else throw new Error("La pseudoinstrucción " + d.op + " no tiene código máquina directo");
+    word = 0;
+    campos.forEach(function (c) { word = ((word << c[2]) | (c[1] & ((1 << c[2]) - 1))) >>> 0; });
+    return { hex: toHex(word), word: word, bits: bits(word, 32), campos: campos.map(function (c) { return { nombre: c[0], valor: c[1], bits: bits(c[1], c[2]) }; }), kind: d.kind };
+  }
+
+  function disassemble(word) {
+    word = word >>> 0;
+    var op = word >>> 26, rs = (word >>> 21) & 31, rt = (word >>> 16) & 31, rd = (word >>> 11) & 31, sh = (word >>> 6) & 31, fn = word & 63;
+    var imm = (word & 0xffff), simm = (imm << 16) >> 16;
+    function rname(k, v) { for (var n in k) if (k[n] === v) return n; return null; }
+    if (op === 0) {
+      var f = rname(R, fn); if (!f) return null;
+      if (f === "sll" || f === "srl" || f === "sra") return f + " " + regName(rd) + ", " + regName(rt) + ", " + sh;
+      if (f === "jr") return "jr " + regName(rs);
+      if (f === "syscall") return "syscall";
+      return f + " " + regName(rd) + ", " + regName(rs) + ", " + regName(rt);
+    }
+    var i = rname(I, op);
+    if (i) {
+      if (i === "lw" || i === "sw") return i + " " + regName(rt) + ", " + simm + "(" + regName(rs) + ")";
+      if (i === "lui") return "lui " + regName(rt) + ", " + imm;
+      if (i === "beq" || i === "bne") return i + " " + regName(rs) + ", " + regName(rt) + ", " + simm;
+      return i + " " + regName(rt) + ", " + regName(rs) + ", " + simm;
+    }
+    var j = rname(J, op);
+    if (j) return j + " " + toHex((word & 0x3ffffff) << 2);
+    return null;
+  }
+
+  // ---------------------------------------------------------------- ejecución
+  function run(prog, opt) {
+    opt = opt || {};
+    var maxSteps = opt.maxSteps || 5000, regs = new Int32Array(32), mem = {}, out = "", trace = [], error = null;
+    regs[28] = GP_INIT; regs[29] = SP_INIT;
+    if (opt.regs) for (var r in opt.regs) regs[regNum(r)] = opt.regs[r] | 0;
+    if (opt.mem) for (var a in opt.mem) mem[a | 0] = opt.mem[a] | 0;
+    prog.data.forEach(function (dd) {
+      if (dd.byte) { var wa = dd.addr & ~3, shift = (3 - (dd.addr & 3)) * 8; mem[wa] = ((mem[wa] || 0) & ~(255 << shift)) | (dd.val << shift); } // big endian
+      else mem[dd.addr] = dd.val;
+    });
+    var byAddr = {}; prog.instrs.forEach(function (ins) { byAddr[ins.addr] = ins; });
+    var pc = prog.labels.main !== undefined ? prog.labels.main : TEXT_BASE, steps = 0, halted = false;
+    function rdWord(addr) {
+      if (addr & 3) throw new Error("Dirección no alineada: " + toHex(addr));
+      return addr in mem ? mem[addr] : 0;
+    }
+    function readStr(addr) { var s = ""; for (var k = 0; k < 10000; k++) { var w = rdWord((addr + k) & ~3), b = (w >>> ((3 - ((addr + k) & 3)) * 8)) & 255; if (!b) break; s += String.fromCharCode(b); } return s; }
+    try {
+      while (!halted && steps < maxSteps) {
+        var ins = byAddr[pc];
+        if (!ins) { if (pc === TEXT_BASE + prog.instrs.length * 4) break; throw new Error("PC fuera del programa: " + toHex(pc)); }
+        var d = decode(ins, prog.labels), next = pc + 4, chg = {}, memChg = null, printed = "";
+        function setr(i, v) { if (i === 0) return; v = v | 0; chg[regName(i)] = v; regs[i] = v; }  // se anota toda escritura, cambie o no
+        switch (d.op) {
+          case "add": case "addu": setr(d.rd, regs[d.rs] + regs[d.rt]); break;
+          case "sub": case "subu": setr(d.rd, regs[d.rs] - regs[d.rt]); break;
+          case "and": setr(d.rd, regs[d.rs] & regs[d.rt]); break;
+          case "or": setr(d.rd, regs[d.rs] | regs[d.rt]); break;
+          case "xor": setr(d.rd, regs[d.rs] ^ regs[d.rt]); break;
+          case "nor": setr(d.rd, ~(regs[d.rs] | regs[d.rt])); break;
+          case "slt": setr(d.rd, regs[d.rs] < regs[d.rt] ? 1 : 0); break;
+          case "sltu": setr(d.rd, (regs[d.rs] >>> 0) < (regs[d.rt] >>> 0) ? 1 : 0); break;
+          case "sll": setr(d.rd, regs[d.rt] << d.shamt); break;
+          case "srl": setr(d.rd, regs[d.rt] >>> d.shamt); break;
+          case "sra": setr(d.rd, regs[d.rt] >> d.shamt); break;
+          case "addi": case "addiu": setr(d.rt, regs[d.rs] + d.imm); break;
+          case "andi": setr(d.rt, regs[d.rs] & (d.imm & 0xffff)); break;
+          case "ori": setr(d.rt, regs[d.rs] | (d.imm & 0xffff)); break;
+          case "xori": setr(d.rt, regs[d.rs] ^ (d.imm & 0xffff)); break;
+          case "slti": setr(d.rt, regs[d.rs] < d.imm ? 1 : 0); break;
+          case "sltiu": setr(d.rt, (regs[d.rs] >>> 0) < (d.imm >>> 0) ? 1 : 0); break;
+          case "lui": setr(d.rt, d.imm << 16); break;
+          case "lw": setr(d.rt, rdWord(regs[d.rs] + d.imm)); break;
+          case "sw": { var ad = regs[d.rs] + d.imm; if (ad & 3) throw new Error("Dirección no alineada: " + toHex(ad)); mem[ad] = regs[d.rt]; memChg = { addr: ad, val: regs[d.rt] }; break; }
+          case "beq": if (regs[d.rs] === regs[d.rt]) next = prog.labels[d.target]; break;
+          case "bne": if (regs[d.rs] !== regs[d.rt]) next = prog.labels[d.target]; break;
+          case "j": case "b": next = d.addr; break;
+          case "jal": setr(31, pc + 4); next = d.addr; break;
+          case "jr": next = regs[d.rs]; break;
+          case "li": case "la": setr(d.rt, d.imm); break;
+          case "move": setr(d.rd, regs[d.rs]); break;
+          case "mul": setr(d.rd, Math.imul(regs[d.rs], regs[d.rt])); break;
+          case "nop": break;
+          case "blt": if (regs[d.rs] < regs[d.rt]) next = d.addr; break;
+          case "bgt": if (regs[d.rs] > regs[d.rt]) next = d.addr; break;
+          case "ble": if (regs[d.rs] <= regs[d.rt]) next = d.addr; break;
+          case "bge": if (regs[d.rs] >= regs[d.rt]) next = d.addr; break;
+          case "syscall":
+            if (regs[2] === 1) printed = String(regs[4]);
+            else if (regs[2] === 4) printed = readStr(regs[4]);
+            else if (regs[2] === 11) printed = String.fromCharCode(regs[4] & 255);
+            else if (regs[2] === 10) halted = true;
+            else throw new Error("syscall " + regs[2] + " no soportada");
+            out += printed; break;
+          default: throw new Error("Instrucción no soportada: " + d.op);
+        }
+        trace.push({ n: steps, pc: pc, line: ins.line, text: ins.text, op: d.op, chg: chg, mem: memChg, out: printed, next: next, taken: next !== pc + 4, regs: opt.fullRegs ? Array.from(regs) : undefined });
+        pc = next; steps++;
+      }
+      if (steps >= maxSteps) error = "Límite de pasos alcanzado (" + maxSteps + "): ¿bucle infinito?";
+    } catch (e) { error = e.message + " (línea " + (byAddr[pc] ? byAddr[pc].line + 1 : "?") + ")"; }
+    var regsObj = {}; for (var i = 0; i < 32; i++) regsObj[regName(i)] = regs[i];
+    return { trace: trace, regs: regsObj, regsArr: Array.from(regs), mem: mem, out: out, error: error, steps: steps, halted: halted };
+  }
+
+  // ---------------------------------------------------------------- qué significa cada mnemónico
+  var MNEMONICOS = {
+    add: ["add", "sumar", "rd, rs, rt", "rd ← rs + rt. Suma dos registros (con signo; avisa si desborda).", "R"],
+    addu: ["add unsigned", "sumar sin comprobar desbordamiento", "rd, rs, rt", "rd ← rs + rt. Igual que add, pero nunca lanza excepción.", "R"],
+    sub: ["subtract", "restar", "rd, rs, rt", "rd ← rs − rt. El orden importa: primero el minuendo.", "R"],
+    subu: ["subtract unsigned", "restar sin comprobar desbordamiento", "rd, rs, rt", "rd ← rs − rt.", "R"],
+    mul: ["multiply", "multiplicar", "rd, rs, rt", "rd ← rs × rt (32 bits bajos del producto).", "R"],
+    and: ["and", "Y lógico bit a bit", "rd, rs, rt", "Cada bit del resultado es 1 solo si lo es en los dos operandos.", "R"],
+    or: ["or", "O lógico bit a bit", "rd, rs, rt", "Cada bit es 1 si lo es en alguno de los dos.", "R"],
+    xor: ["exclusive or", "O exclusivo bit a bit", "rd, rs, rt", "Cada bit es 1 si los dos bits son distintos.", "R"],
+    nor: ["not or", "NO-O bit a bit", "rd, rs, rt", "Lo contrario de or; nor con $zero es la negación.", "R"],
+    slt: ["set on less than", "poner a 1 si es menor que", "rd, rs, rt", "rd ← 1 si rs < rt (con signo), si no 0. La comparación queda en un registro.", "R"],
+    sltu: ["set on less than unsigned", "poner a 1 si es menor, sin signo", "rd, rs, rt", "Igual que slt, pero interpreta los bits como números sin signo.", "R"],
+    slti: ["set on less than immediate", "poner a 1 si es menor que una constante", "rt, rs, const", "rt ← 1 si rs < const, si no 0.", "I"],
+    sltiu: ["set on less than immediate unsigned", "menor que una constante, sin signo", "rt, rs, const", "rt ← 1 si rs < const sin signo.", "I"],
+    sll: ["shift left logical", "desplazar a la izquierda (lógico)", "rd, rt, cantidad", "Mueve los bits a la izquierda y mete ceros: multiplica por 2^cantidad.", "R"],
+    srl: ["shift right logical", "desplazar a la derecha (lógico)", "rd, rt, cantidad", "Mueve los bits a la derecha y mete ceros: divide sin signo por 2^cantidad.", "R"],
+    sra: ["shift right arithmetic", "desplazar a la derecha (aritmético)", "rd, rt, cantidad", "Mueve a la derecha copiando el bit de signo: divide con signo por 2^cantidad.", "R"],
+    addi: ["add immediate", "sumar una constante", "rt, rs, const", "rt ← rs + const (16 bits con signo). No existe subi: se suma un negativo.", "I"],
+    addiu: ["add immediate unsigned", "sumar una constante sin comprobar desbordamiento", "rt, rs, const", "rt ← rs + const.", "I"],
+    andi: ["and immediate", "Y lógico con una constante", "rt, rs, const", "rt ← rs AND const.", "I"],
+    ori: ["or immediate", "O lógico con una constante", "rt, rs, const", "rt ← rs OR const. Con lui, rellena los 16 bits bajos.", "I"],
+    xori: ["exclusive or immediate", "O exclusivo con una constante", "rt, rs, const", "rt ← rs XOR const.", "I"],
+    lui: ["load upper immediate", "cargar la constante en la parte alta", "rt, const", "Pone const en los 16 bits altos de rt y ceros en los bajos.", "I"],
+    lw: ["load word", "cargar una palabra de memoria", "rt, desplazamiento(rs)", "rt ← mem[rs + desplazamiento]. Trae 4 bytes de memoria a un registro.", "I"],
+    sw: ["store word", "guardar una palabra en memoria", "rt, desplazamiento(rs)", "mem[rs + desplazamiento] ← rt. Lleva el registro a memoria (rt es fuente).", "I"],
+    beq: ["branch if equal", "saltar si son iguales", "rs, rt, etiqueta", "Si rs == rt, la siguiente instrucción es la de la etiqueta; si no, sigue.", "I"],
+    bne: ["branch if not equal", "saltar si son distintos", "rs, rt, etiqueta", "Si rs ≠ rt, salta a la etiqueta; si no, sigue.", "I"],
+    blt: ["branch if less than", "saltar si es menor", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rs, rt + bne $at, $zero, etiqueta.", "pseudo"],
+    bgt: ["branch if greater than", "saltar si es mayor", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rt, rs + bne.", "pseudo"],
+    ble: ["branch if less or equal", "saltar si es menor o igual", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rt, rs + beq.", "pseudo"],
+    bge: ["branch if greater or equal", "saltar si es mayor o igual", "rs, rt, etiqueta", "Pseudoinstrucción: slt $at, rs, rt + beq.", "pseudo"],
+    j: ["jump", "saltar", "etiqueta", "Salta siempre a la etiqueta (26 bits de dirección).", "J"],
+    jal: ["jump and link", "saltar y enlazar (llamar a una función)", "etiqueta", "Guarda en $ra la dirección de la instrucción siguiente y salta.", "J"],
+    jr: ["jump register", "saltar a la dirección de un registro", "rs", "PC ← rs. Con $ra, vuelve de una función.", "R"],
+    li: ["load immediate", "cargar una constante", "rt, const", "Pseudoinstrucción: addi con $zero, o lui + ori si no cabe en 16 bits.", "pseudo"],
+    la: ["load address", "cargar la dirección de una etiqueta", "rt, etiqueta", "Pseudoinstrucción: lui + ori con la dirección.", "pseudo"],
+    move: ["move", "copiar un registro", "rd, rs", "Pseudoinstrucción: add rd, $zero, rs.", "pseudo"],
+    nop: ["no operation", "no hacer nada", "", "Es sll $zero, $zero, 0: todos los bits a cero.", "R"],
+    syscall: ["system call", "llamada al sistema", "", "Pide un servicio: el número va en $v0 (1 imprime entero, 4 cadena, 10 termina) y el dato en $a0.", "R"],
+    b: ["branch", "saltar", "etiqueta", "Pseudoinstrucción: beq $zero, $zero, etiqueta.", "pseudo"]
+  };
+  function mnemonico(op) { var m = MNEMONICOS[op]; return m ? { op: op, nombre: m[0], es: m[1], formato: m[2], que: m[3], tipo: m[4] } : null; }
+
+  // ---------------------------------------------------------------- explicación didáctica de un paso (en español)
+  function explain(ins, labels, regsAntes, t) {
+    var d = decode(ins, labels), R = function (i) { return regName(i); }, v = function (i) { return regsAntes[i]; };
+    var res = t && t.chg ? t.chg[R(d.rd !== undefined ? d.rd : d.rt)] : undefined;
+    function eq(txt) { return txt + (res !== undefined ? " = " + res : ""); }
+    switch (d.op) {
+      case "add": case "addu": return eq(R(d.rd) + " ← " + R(d.rs) + " + " + R(d.rt) + " = " + v(d.rs) + " + " + v(d.rt));
+      case "sub": case "subu": return eq(R(d.rd) + " ← " + R(d.rs) + " − " + R(d.rt) + " = " + v(d.rs) + " − " + v(d.rt));
+      case "mul": return eq(R(d.rd) + " ← " + R(d.rs) + " × " + R(d.rt) + " = " + v(d.rs) + " × " + v(d.rt));
+      case "and": case "or": case "xor": case "nor": return eq(R(d.rd) + " ← " + R(d.rs) + " " + d.op.toUpperCase() + " " + R(d.rt) + " (bit a bit)");
+      case "slt": return R(d.rd) + " ← (" + v(d.rs) + " < " + v(d.rt) + ") = " + (v(d.rs) < v(d.rt) ? "1 (cierto)" : "0 (falso)");
+      case "sltu": return R(d.rd) + " ← (" + (v(d.rs) >>> 0) + " < " + (v(d.rt) >>> 0) + " sin signo) = " + ((v(d.rs) >>> 0) < (v(d.rt) >>> 0) ? "1" : "0");
+      case "slti": return R(d.rt) + " ← (" + v(d.rs) + " < " + d.imm + ") = " + (v(d.rs) < d.imm ? "1 (cierto)" : "0 (falso)");
+      case "sltiu": return R(d.rt) + " ← (" + (v(d.rs) >>> 0) + " < " + (d.imm >>> 0) + " sin signo)";
+      case "sll": return eq(R(d.rd) + " ← " + R(d.rt) + " << " + d.shamt + "  (" + v(d.rt) + " × 2^" + d.shamt + ")");
+      case "srl": return eq(R(d.rd) + " ← " + R(d.rt) + " >> " + d.shamt + " lógico (entran ceros)");
+      case "sra": return eq(R(d.rd) + " ← " + R(d.rt) + " >> " + d.shamt + " aritmético (conserva el signo; " + v(d.rt) + " ÷ 2^" + d.shamt + ")");
+      case "addi": case "addiu": return eq(R(d.rt) + " ← " + R(d.rs) + " + " + d.imm + " = " + v(d.rs) + " + " + d.imm);
+      case "andi": case "ori": case "xori": return eq(R(d.rt) + " ← " + R(d.rs) + " " + d.op.slice(0, -1).toUpperCase() + " " + d.imm);
+      case "lui": return eq(R(d.rt) + " ← " + d.imm + " en los 16 bits altos (" + d.imm + " × 65536)");
+      case "lw": return eq(R(d.rt) + " ← mem[" + R(d.rs) + " + " + d.imm + "] = mem[" + (v(d.rs) + d.imm) + "]");
+      case "sw": return "mem[" + R(d.rs) + " + " + d.imm + "] = mem[" + (v(d.rs) + d.imm) + "] ← " + R(d.rt) + " = " + v(d.rt);
+      case "beq": return "¿" + R(d.rs) + " == " + R(d.rt) + "?  " + v(d.rs) + " == " + v(d.rt) + " → " + (v(d.rs) === v(d.rt) ? "sí: salta a " + d.target : "no: sigue");
+      case "bne": return "¿" + R(d.rs) + " ≠ " + R(d.rt) + "?  " + v(d.rs) + " ≠ " + v(d.rt) + " → " + (v(d.rs) !== v(d.rt) ? "sí: salta a " + d.target : "no: sigue");
+      case "blt": case "bgt": case "ble": case "bge": {
+        var sym = { blt: "<", bgt: ">", ble: "≤", bge: "≥" }[d.op], ok = { blt: v(d.rs) < v(d.rt), bgt: v(d.rs) > v(d.rt), ble: v(d.rs) <= v(d.rt), bge: v(d.rs) >= v(d.rt) }[d.op];
+        return "¿" + R(d.rs) + " " + sym + " " + R(d.rt) + "?  " + v(d.rs) + " " + sym + " " + v(d.rt) + " → " + (ok ? "sí: salta a " + d.target : "no: sigue") + "  (pseudoinstrucción: slt + bne/beq)";
+      }
+      case "j": case "b": return "salta siempre a " + d.target;
+      case "jal": return "$ra ← " + toHex(ins.addr + 4) + " (dirección de vuelta) y salta a " + d.target;
+      case "jr": return "salta a la dirección guardada en " + R(d.rs) + " = " + toHex(v(d.rs));
+      case "li": return R(d.rt) + " ← " + d.imm + " (pseudoinstrucción: addi/lui+ori)";
+      case "la": return R(d.rt) + " ← dirección de la etiqueta = " + toHex(d.imm);
+      case "move": return R(d.rd) + " ← " + R(d.rs) + " = " + v(d.rs) + " (pseudoinstrucción: add con $zero)";
+      case "nop": return "no hace nada";
+      case "syscall": { var c = v(2); return "llamada al sistema nº " + c + ": " + ({ 1: "imprime el entero de $a0 = " + v(4), 4: "imprime la cadena de $a0", 10: "termina el programa", 11: "imprime el carácter de $a0", 5: "lee un entero" }[c] || "?"); }
+    }
+    return ins.text;
+  }
+
+  var MIPS = { assemble: assemble, run: run, encode: encode, disassemble: disassemble, decode: decode, explain: explain, mnemonico: mnemonico, MNEMONICOS: MNEMONICOS, regNum: regNum, regName: regName,
+    toHex: toHex, bits: bits, REG_NAMES: REG_NAMES, TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT };
+  if (typeof module !== "undefined" && module.exports) module.exports = MIPS; else root.MIPS = MIPS;
+})(typeof window !== "undefined" ? window : this);
+</script>
+<script>// Programas de ejemplo para "Trazas MIPS". Cada uno: id, titulo, grupo, desc (qué mirar), code, regs (iniciales), ver (registros que interesan).
+var PROGRAMAS = [
+  { id: "suma", grupo: "1 · Registros y aritmética", titulo: "Sumar dos números", desc: "El primer programa: dos valores en registros y una suma. Fíjate en que cada instrucción cambia **un solo** registro.",
+    code: "li  $t0, 5          # $t0 = 5\nli  $t1, 7          # $t1 = 7\nadd $t2, $t0, $t1   # $t2 = $t0 + $t1\nsub $t3, $t2, $t0   # $t3 = $t2 - $t0", ver: ["$t0", "$t1", "$t2", "$t3"] },
+  { id: "expr", grupo: "1 · Registros y aritmética", titulo: "f = (g + h) − (i + j)", desc: "Ejemplo de clase. Una instrucción = una operación: hacen falta dos temporales. Cambia los valores iniciales de `$s1`-`$s4` y vuelve a ejecutar.",
+    code: "add $t1, $s1, $s2   # g + h\nadd $t2, $s3, $s4   # i + j\nsub $s0, $t1, $t2   # f", regs: { $s1: 5, $s2: 7, $s3: 2, $s4: 1 }, ver: ["$s1", "$s2", "$s3", "$s4", "$t1", "$t2", "$s0"] },
+  { id: "swap", grupo: "1 · Registros y aritmética", titulo: "Intercambiar dos registros", desc: "Sin instrucción de intercambio: hace falta un tercero. `add` con `$zero` es la forma de copiar (es lo que hace `move`).",
+    code: "add $t0, $s0, $zero   # copia de $s0\nadd $s0, $s1, $zero   # $s0 = $s1\nadd $s1, $t0, $zero   # $s1 = copia", regs: { $s0: 4, $s1: 9 }, ver: ["$s0", "$s1", "$t0"] },
+  { id: "shifts", grupo: "1 · Registros y aritmética", titulo: "Desplazamientos: ×16, ÷4 y el signo", desc: "`sll` multiplica, `srl` divide sin signo y `sra` con signo. Prueba con `$s0` negativo y mira la diferencia entre `srl` y `sra`.",
+    code: "sll $t0, $s0, 4     # $s0 × 16\nsrl $t1, $s0, 2     # $s0 ÷ 4 (lógico)\nsra $t2, $s0, 2     # $s0 ÷ 4 (aritmético)\nli  $t3, -5\nsrl $t4, $t3, 2     # ¡positivo enorme!\nsra $t5, $t3, 2     # -2", regs: { $s0: 9 }, ver: ["$s0", "$t0", "$t1", "$t2", "$t3", "$t4", "$t5"] },
+  { id: "mem", grupo: "2 · Memoria", titulo: "A[12] = h + A[8]", desc: "Cargar, operar, guardar. El offset va en bytes (índice × 4). Mira la memoria: `mem[1032]` es A[8] y `mem[1048]` es A[12].",
+    code: "lw  $t0, 32($s3)    # A[8]  (8 × 4 = 32)\nadd $t0, $s2, $t0   # h + A[8]\nsw  $t0, 48($s3)    # A[12] (12 × 4 = 48)", regs: { $s3: 1000, $s2: 5 }, mem: { 1032: 20, 1048: 0 }, ver: ["$s3", "$s2", "$t0"] },
+  { id: "vector", grupo: "2 · Memoria", titulo: "Sumar un vector e imprimir", desc: "Programa inventado: recorre `v` con un puntero que avanza de 4 en 4 y acumula en `$t2`. Cambia los datos de `.word` y verás otro resultado.",
+    code: ".data\nv: .word 3, 5, 7, 9\n.text\nmain: la   $t0, v         # puntero al primer elemento\n      li   $t1, 4         # cuántos quedan\n      li   $t2, 0         # suma\nloop: lw   $t3, 0($t0)    # v[i]\n      add  $t2, $t2, $t3  # suma += v[i]\n      addi $t0, $t0, 4    # siguiente word\n      addi $t1, $t1, -1   # uno menos\n      bne  $t1, $zero, loop\n      move $a0, $t2       # imprimir la suma\n      li   $v0, 1\n      syscall\n      li   $v0, 10        # fin\n      syscall", ver: ["$t0", "$t1", "$t2", "$t3", "$a0", "$v0"] },
+  { id: "ifelse", grupo: "3 · Saltos y bucles", titulo: "if (i == j) f = g + h; else f = g − h;", desc: "Ejemplo de clase. El salto usa la condición **contraria** (`bne`) para esquivar el bloque. Pon `$s3` = `$s4` y mira qué línea se ejecuta.",
+    code: "      bne $s3, $s4, Else   # si i ≠ j → else\n      add $s0, $s1, $s2    # f = g + h\n      j   Exit             # esquivar el else\nElse: sub $s0, $s1, $s2    # f = g - h\nExit: nop", regs: { $s1: 10, $s2: 3, $s3: 1, $s4: 2 }, ver: ["$s1", "$s2", "$s3", "$s4", "$s0"] },
+  { id: "while", grupo: "3 · Saltos y bucles", titulo: "while (save[i] == k) i = i + 1;", desc: "Ejemplo de clase, vuelta a vuelta. `save` empieza en 2000 y vale [7, 7, 7, 3]; k = 7. Observa cómo `$t1` calcula la dirección de `save[i]`.",
+    code: "Loop: sll  $t1, $s3, 2      # i × 4\n      add  $t1, $t1, $s6    # dirección de save[i]\n      lw   $t0, 0($t1)      # save[i]\n      bne  $t0, $s5, Exit   # si save[i] ≠ k → salir\n      addi $s3, $s3, 1      # i = i + 1\n      j    Loop\nExit: nop", regs: { $s3: 0, $s5: 7, $s6: 2000 }, mem: { 2000: 7, 2004: 7, 2008: 7, 2012: 3 }, ver: ["$s3", "$s5", "$s6", "$t0", "$t1"] },
+  { id: "max", grupo: "3 · Saltos y bucles", titulo: "Máximo de dos números con slt", desc: "No hay `blt` en hardware: `slt` deja 1 o 0 y luego `beq`/`bne` deciden. Cambia `$s1` y `$s2`.",
+    code: "      slt $t0, $s1, $s2    # ¿a < b?\n      beq $t0, $zero, Else # si no → m = a\n      add $s0, $s2, $zero  # m = b\n      j   Exit\nElse: add $s0, $s1, $zero  # m = a\nExit: nop", regs: { $s1: 3, $s2: 5 }, ver: ["$s1", "$s2", "$t0", "$s0"] },
+  { id: "cuenta", grupo: "3 · Saltos y bucles", titulo: "Cuenta atrás que imprime", desc: "Programa inventado: un bucle `for` que imprime 5, 4, 3, 2, 1 con `syscall`. Mira cómo `$v0` cambia de papel: número de servicio y luego valor de retorno.",
+    code: "      li   $s0, 5\nLoop: move $a0, $s0       # qué imprimir\n      li   $v0, 1         # servicio 1: entero\n      syscall\n      li   $a0, 32        # espacio\n      li   $v0, 11        # servicio 11: carácter\n      syscall\n      addi $s0, $s0, -1\n      bne  $s0, $zero, Loop\n      li   $v0, 10\n      syscall", ver: ["$s0", "$a0", "$v0"] },
+  { id: "mult", grupo: "3 · Saltos y bucles", titulo: "Multiplicar sumando (a × b)", desc: "Programa inventado: sin `mul`, el producto es sumar `a` b veces. Es lo que hace por dentro el multiplicador del tema 4, pero con sumas y desplazamientos.",
+    code: "      li   $t2, 0          # producto\nLoop: beq  $s1, $zero, Fin # si b == 0, fin\n      add  $t2, $t2, $s0   # producto += a\n      addi $s1, $s1, -1    # b--\n      j    Loop\nFin:  move $v0, $t2", regs: { $s0: 6, $s1: 4 }, ver: ["$s0", "$s1", "$t2", "$v0"] },
+  { id: "doble", grupo: "4 · Procedimientos", titulo: "Llamar y volver: doble(4)", desc: "`jal` guarda en `$ra` la dirección de la instrucción siguiente (mira el valor hexadecimal) y `jr $ra` vuelve ahí.",
+    code: "main:  li   $a0, 4          # argumento\n       jal  doble          # $ra ← dirección del move\n       move $s0, $v0       # resultado\n       li   $v0, 10\n       syscall\ndoble: add  $v0, $a0, $a0   # a0 × 2\n       jr   $ra            # volver", ver: ["$a0", "$v0", "$ra", "$s0"] },
+  { id: "leaf", grupo: "4 · Procedimientos", titulo: "leaf_example y la pila", desc: "Ejemplo de clase. La función usa `$s0`, así que lo guarda en la pila y lo restaura. Observa `$sp` bajar y subir, y que `$s0` vuelve a valer 77.",
+    code: "main: li   $a0, 1\n      li   $a1, 2\n      li   $a2, 3\n      li   $a3, 4\n      li   $s0, 77         # debe sobrevivir\n      jal  leaf_example\n      move $s1, $v0        # resultado: -4\n      li   $v0, 10\n      syscall\nleaf_example:\n      addi $sp, $sp, -4    # reservar\n      sw   $s0, 0($sp)     # guardar $s0\n      add  $t0, $a0, $a1   # g + h\n      add  $t1, $a2, $a3   # i + j\n      sub  $s0, $t0, $t1   # f\n      add  $v0, $s0, $zero # resultado\n      lw   $s0, 0($sp)     # restaurar $s0\n      addi $sp, $sp, 4     # liberar\n      jr   $ra", ver: ["$a0", "$a1", "$a2", "$a3", "$t0", "$t1", "$s0", "$s1", "$v0", "$sp", "$ra"] },
+  { id: "suma7", grupo: "4 · Procedimientos", titulo: "suma7: una función que llama a otra", desc: "Ejemplo de clase. `suma7` guarda `$ra` en la pila porque su `jal suma` lo sobrescribe. Imprime 12. Prueba a quitar el `sw` y el `lw` de `$ra`: bucle sin fin.",
+    code: "main:  li   $a0, 5\n       jal  suma7\n       move $a0, $v0\n       li   $v0, 1\n       syscall\n       li   $v0, 10\n       syscall\nsuma:  add  $v0, $a0, $a1   # hoja\n       jr   $ra\nsuma7: addi $sp, $sp, -4    # reservar\n       sw   $ra, 0($sp)     # guardar $ra\n       addi $a1, $zero, 7   # 2º argumento\n       jal  suma            # machaca $ra\n       lw   $ra, 0($sp)     # recuperar $ra\n       addi $sp, $sp, 4\n       jr   $ra", ver: ["$a0", "$a1", "$v0", "$ra", "$sp"] },
+  { id: "fact", grupo: "4 · Procedimientos", titulo: "Factorial recursivo: fact(5)", desc: "Ejemplo de clase. Cada nivel guarda `$ra` y `$a0` (su n) en la pila. Mira `$sp` bajar 5 veces y subir 5 veces. Imprime 120.",
+    code: "main: li   $a0, 5\n      jal  fact\n      move $a0, $v0\n      li   $v0, 1\n      syscall\n      li   $v0, 10\n      syscall\nfact: addi $sp, $sp, -8     # 2 words\n      sw   $ra, 4($sp)      # guardar $ra\n      sw   $a0, 0($sp)      # guardar n\n      slti $t0, $a0, 1      # n < 1?\n      beq  $t0, $zero, L1   # no → L1\n      addi $v0, $zero, 1    # sí: return 1\n      addi $sp, $sp, 8\n      jr   $ra\nL1:   addi $a0, $a0, -1     # n - 1\n      jal  fact             # fact(n - 1)\n      lw   $a0, 0($sp)      # recuperar n\n      lw   $ra, 4($sp)      # recuperar $ra\n      addi $sp, $sp, 8\n      mul  $v0, $a0, $v0    # n × fact(n - 1)\n      jr   $ra", ver: ["$a0", "$v0", "$t0", "$ra", "$sp"] },
+  { id: "syscall", grupo: "4 · Procedimientos", titulo: "¿Qué imprime? (ejercicio de clase)", desc: "El ejercicio de la diapositiva 63: `bgt` es una pseudoinstrucción. Con `$a0` = 5 no salta e imprime 15. Cambia el `li $a0, 5` por 12 y vuelve a ejecutar.",
+    code: "main:    li   $a0, 5\n         jal  funcion\n         move $a0, $v0\n         li   $v0, 1\n         syscall\n         li   $v0, 10\n         syscall\nfuncion: li   $t0, 10\n         bgt  $a0, $t0, et1\n         li   $t0, 10\n         add  $v0, $t0, $a0\n         j    et2\net1:     li   $t0, 8\n         add  $v0, $t0, $a0\net2:     jr   $ra", ver: ["$a0", "$t0", "$v0", "$ra"] },
+  { id: "sumarvalor", grupo: "4 · Procedimientos", titulo: "SumarValor (ejercicio de examen)", desc: "Suma 5 a cada elemento del vector `v` y lo imprime. Mira cómo cambia la memoria elemento a elemento.",
+    code: ".data\nv: .word 7, 8, 3, 4, 5, 6\nsep: .asciiz \" \"\n.text\nmain: la   $a0, v\n      li   $a1, 6\n      li   $a2, 5\n      jal  SumarValor\n      la   $t0, v\n      li   $t1, 6\nP:    lw   $a0, 0($t0)\n      li   $v0, 1\n      syscall\n      la   $a0, sep\n      li   $v0, 4\n      syscall\n      addi $t0, $t0, 4\n      addi $t1, $t1, -1\n      bne  $t1, $zero, P\n      li   $v0, 10\n      syscall\nSumarValor:\n      beq  $a1, $zero, fin\n      lw   $t2, 0($a0)\n      add  $t2, $t2, $a2\n      sw   $t2, 0($a0)\n      addi $a0, $a0, 4\n      addi $a1, $a1, -1\n      j    SumarValor\nfin:  jr   $ra", ver: ["$a0", "$a1", "$a2", "$t0", "$t1", "$t2", "$v0", "$ra"] }
+];
+</script>
+<script>(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var prog=null, src="", regsIni=new Int32Array(32), memIni={}, res=null, paso=0, timer=null, verLista=[], REGS_DEF=null;
+function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==="on")for(var ev in attrs.on)e.addEventListener(ev,attrs.on[ev]);else if(k==="html")e.innerHTML=attrs[k];else e.setAttribute(k,attrs[k]);}(kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function md(s){return esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")}
+function fmtAuto(v){v=v|0;if($("#hex").checked)return MIPS.toHex(v);return (v>=1048576||v<=-1048576)?MIPS.toHex(v):String(v)}
+function parseVal(s){s=String(s).trim().toLowerCase().replace(/\s+/g,"");if(/^-?0x[0-9a-f]+$/.test(s))return parseInt(s,16)|0;if(/^-?\d+$/.test(s))return parseInt(s,10)|0;return NaN}
+
+// ------------------------------------------------ cargar programa
+function llenarSelector(){var sel=$("#sel"),g=null,og=null;sel.innerHTML="";PROGRAMAS.forEach(function(p,i){if(p.grupo!==g){g=p.grupo;og=h("optgroup",{label:g});sel.appendChild(og)}og.appendChild(h("option",{value:i},[p.titulo]))});sel.appendChild(h("option",{value:"nuevo"},["✎ Programa en blanco"]))}
+function cargar(p,codigo){prog=p;src=codigo!==undefined?codigo:p.code;regsIni=new Int32Array(32);regsIni[28]=MIPS.GP_INIT;regsIni[29]=MIPS.SP_INIT;
+  if(p.regs)for(var r in p.regs)regsIni[MIPS.regNum(r)]=p.regs[r]|0;memIni={};if(p.mem)for(var a in p.mem)memIni[a|0]=p.mem[a]|0;verLista=p.ver||[];
+  $("#titulo").textContent=p.titulo;$("#desc").innerHTML=md(p.desc||"");$("#ta").value=src;ejecutar()}
+function ejecutar(){var asm=MIPS.assemble(src);$("#err").classList.add("hidden");
+  if(asm.errors.length){$("#err").textContent="No ensambla: "+asm.errors.join(" · ");$("#err").classList.remove("hidden");res=null;asmActual=asm;pintarCodigo(-1,-1);pintarRegs(null);pintarMem(null);$("#salida").textContent="";$("#estado").textContent="";$("#expl").textContent="";return}
+  var regsObj={};for(var i=1;i<32;i++)regsObj[MIPS.regName(i)]=regsIni[i];
+  res=MIPS.run(asm,{regs:regsObj,mem:memIni,fullRegs:true,maxSteps:3000});asmActual=asm;paso=0;pintar()}
+var asmActual=null;
+
+// ------------------------------------------------ estado en el paso k
+function regsEn(k){if(k===0)return Array.from(regsIni);return res.trace[k-1].regs}
+function memEn(k){var m={};for(var a in memIni)m[a]=memIni[a];asmActual.data.forEach(function(d){if(!d.byte)m[d.addr]=d.val});for(var i=0;i<k;i++){var t=res.trace[i];if(t.mem)m[t.mem.addr]=t.mem.val}return m}
+function salidaEn(k){var s="";for(var i=0;i<k;i++)s+=res.trace[i].out;return s}
+function pintar(){var N=res?res.trace.length:0,t=paso>0?res.trace[paso-1]:null,next=paso<N?res.trace[paso]:null;
+  pintarCodigo(t?t.line:-1,next?next.line:-1);pintarRegs(t?t.chg:null);pintarMem(t&&t.mem?t.mem.addr:null);$("#salida").textContent=salidaEn(paso)||" ";
+  var fin=paso>=N;$("#estado").innerHTML="Paso <b>"+paso+"</b> / "+N+(next?" · PC = "+MIPS.toHex(next.pc):(res.halted?" · programa terminado":(res.error?" · detenido":" · fin del código")));
+  $("#btnAtras").disabled=paso===0;$("#btnPaso").disabled=fin;$("#btnTodo").disabled=fin;
+  var html="";
+  if(t){var ins=asmActual.instrs.filter(function(x){return x.addr===t.pc})[0];html+="<div class='hecho'><b>Ejecutada · línea "+(t.line+1)+":</b> <code>"+esc(t.text)+"</code><br>"+significado(ins)+"<span class='efecto'>→ "+esc(conLineas(MIPS.explain(ins,asmActual.labels,regsEn(paso-1),t)))+(t.taken?" <b>↷ salto tomado</b>":"")+"</span></div>"}
+  if(next){var insN=asmActual.instrs.filter(function(x){return x.addr===next.pc})[0];html+="<div class='sig'><b>Siguiente · línea "+(next.line+1)+":</b> <code>"+esc(next.text)+"</code><br>"+significado(insN)+"<span class='efecto'>→ "+esc(conLineas(MIPS.explain(insN,asmActual.labels,regsEn(paso),null)))+"</span></div>"}
+  if(!t&&!next)html="El programa no tiene instrucciones.";
+  $("#expl").innerHTML=html;
+  if(res&&res.error&&fin){$("#err").textContent=res.error;$("#err").classList.remove("hidden")}}
+function conLineas(txt){if(!asmActual)return txt;var m={};asmActual.instrs.forEach(function(ins){m[ins.addr]=ins.line+1});return txt.replace(/0x[0-9A-Fa-f]{8}/g,function(h){var a=parseInt(h,16);return a in m?h+" (línea "+m[a]+")":h})}
+function significado(ins){var m=MIPS.mnemonico(ins.op);if(!m)return "";return "<span class='mn'><code>"+esc(m.op)+"</code> = <i>"+esc(m.nombre)+"</i>, "+esc(m.es)+(m.formato?" · formato <code>"+esc(m.op+" "+m.formato)+"</code>":"")+(m.tipo==="pseudo"?" · pseudoinstrucción":" · tipo "+m.tipo)+"<br>"+esc(m.que)+"</span>"}
+function pintarCodigo(cur,next){var lines=src.split("\n"),out="",dirPorLinea={};if(asmActual)asmActual.instrs.forEach(function(ins){dirPorLinea[ins.line]=ins.addr});
+  var conDir=$("#dirs")?$("#dirs").checked:true;
+  lines.forEach(function(l,i){var e=esc(l).replace(/(#.*)$/,'<span class="c">$1</span>').replace(/^(\s*\w+:)/,'<span class="lbl">$1</span>');
+    var dir=i in dirPorLinea?MIPS.toHex(dirPorLinea[i]):"";out+='<span class="ln'+(i===cur?" cur":(i===next?" next":""))+'"><span class="n">'+(i+1)+'</span>'+(conDir?'<span class="dir">'+(dir||"          ")+'</span>':'')+e+'</span>\n'});
+  $("#vista").innerHTML="<pre>"+out+"</pre>";
+  var el=$("#vista .cur")||$("#vista .next");if(el&&el.scrollIntoView)try{el.scrollIntoView({block:"nearest"})}catch(e){}}
+function pintarRegs(chg){var box=$("#regs");box.innerHTML="";var regs=res?regsEn(paso):Array.from(regsIni),todos=$("#todos").checked;
+  for(var i=0;i<32;i++){var n=MIPS.regName(i),interesa=!verLista.length||verLista.indexOf(n)>=0||(chg&&n in chg);if(!todos&&!interesa&&i!==0)continue;
+    var d=h("div",{class:(chg&&n in chg?"ch":"")+(todos&&!interesa?" dim":"")});d.appendChild(h("small",{},[n+(i?" ("+i+")":"")]));
+    if(paso===0&&i!==0&&res){var inp=h("input",{value:fmtAuto(regs[i]),"data-i":i,inputmode:"text"});inp.addEventListener("change",function(ev){var v=parseVal(ev.target.value);if(!isNaN(v)){regsIni[ev.target.getAttribute("data-i")|0]=v;ejecutar()}});d.appendChild(inp)}
+    else d.appendChild(document.createTextNode(fmtAuto(regs[i])));box.appendChild(d)}}
+function pintarMem(chAddr){var box=$("#mem");box.innerHTML="";var m=res?memEn(paso):memIni,keys=Object.keys(m).map(Number).sort(function(a,b){return a-b});
+  if(!keys.length)box.appendChild(h("div",{class:"mut"},["(vacía)"]));
+  keys.forEach(function(a){var d=h("div",{class:a===chAddr?"ch":""});d.appendChild(h("span",{},["mem["+(($("#hex").checked||a>=1048576)?MIPS.toHex(a):a)+"]"]));
+    if(paso===0&&res&&!(a in asmData())){var inp=h("input",{value:fmtAuto(m[a]),"data-a":a});inp.addEventListener("change",function(ev){var v=parseVal(ev.target.value);if(!isNaN(v)){memIni[ev.target.getAttribute("data-a")|0]=v;ejecutar()}});d.appendChild(inp)}
+    else d.appendChild(h("span",{},[fmtAuto(m[a])]));box.appendChild(d)});
+  $("#memAdd").style.display=paso===0?"flex":"none"}
+function asmData(){var o={};if(asmActual)asmActual.data.forEach(function(d){o[d.addr]=1});return o}
+
+// ------------------------------------------------ controles
+$("#btnPaso").addEventListener("click",function(){if(res&&paso<res.trace.length){paso++;pintar()}});
+$("#btnAtras").addEventListener("click",function(){if(paso>0){paso--;pintar()}});
+$("#btnReset").addEventListener("click",function(){clearInterval(timer);timer=null;paso=0;pintar()});
+$("#btnTodo").addEventListener("click",function(){if(timer){clearInterval(timer);timer=null;$("#btnTodo").textContent="Ejecutar ⏩";return}$("#btnTodo").textContent="Pausa ⏸";timer=setInterval(function(){if(!res||paso>=res.trace.length){clearInterval(timer);timer=null;$("#btnTodo").textContent="Ejecutar ⏩";return}paso++;pintar()},450)});
+$("#hex").addEventListener("change",function(){pintar()});if($("#dirs"))$("#dirs").addEventListener("change",function(){pintar()});$("#todos").addEventListener("change",function(){pintar()});
+var MOVIL=!!$(".barra");  // versión móvil: el editor vive en una pestaña y no se oculta
+$("#btnEditar").addEventListener("click",function(){if(MOVIL)return;$("#editor").classList.toggle("hidden");$("#vista").classList.toggle("hidden");$("#ta").value=src});
+$("#btnCancelar").addEventListener("click",function(){if(MOVIL)return;$("#editor").classList.add("hidden");$("#vista").classList.remove("hidden")});
+$("#btnCargar").addEventListener("click",function(){src=$("#ta").value;if(!MOVIL){$("#editor").classList.add("hidden");$("#vista").classList.remove("hidden")}verLista=[];ejecutar();if(MOVIL){var t=$(".tabs button");if(t&&t.click)t.click();if(typeof window.scrollTo==="function")window.scrollTo(0,0)}});
+$("#btnMem").addEventListener("click",function(){var a=parseVal($("#memA").value),v=parseVal($("#memV").value);if(isNaN(a)||isNaN(v)||(a&3)){$("#err").textContent="Memoria: la dirección debe ser múltiplo de 4 y el valor numérico (decimal o 0x…).";$("#err").classList.remove("hidden");return}memIni[a]=v;$("#memA").value="";$("#memV").value="";ejecutar()});
+$("#sel").addEventListener("change",function(){clearInterval(timer);timer=null;var v=this.value;if(v==="nuevo")cargar({titulo:"Programa en blanco",desc:"Escribe tu código con **Editar**. Los registros empiezan a 0 (salvo `$sp` y `$gp`).",code:"# Escribe aquí tu programa\nli  $t0, 1\nadd $t1, $t0, $t0"},undefined);else cargar(PROGRAMAS[v|0])});
+llenarSelector();cargar(PROGRAMAS[0]);
+})();</script>
+<script>
+(function(){var tabs=document.querySelectorAll(".tabs button");for(var i=0;i<tabs.length;i++)tabs[i].addEventListener("click",function(){for(var j=0;j<tabs.length;j++){tabs[j].classList.remove("on");document.getElementById(tabs[j].getAttribute("data-p")).classList.remove("on")}this.classList.add("on");document.getElementById(this.getAttribute("data-p")).classList.add("on")})})();
+</script>
+</body>
+</html>
