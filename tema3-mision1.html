@@ -65,7 +65,7 @@ table.tv td.ok{border-color:var(--ok);background:var(--okp)}table.tv td.bad{bord
 <body>
 <header><button id="back" aria-label="Volver">‹</button><div class="t" id="htitle"></div><span class="racha" id="hracha">🔥 0</span><span class="pts" id="hpts">0</span></header>
 <main id="app"></main>
-<script>/* Simulador MIPS mínimo para el material del Tema 3 (sin dependencias; Node y navegador).
+<script>/* Backend MIPS para material-didactico-interactivo (cumple el contrato BACKEND). Simulador MIPS mínimo para el material del Tema 3 (sin dependencias; Node y navegador).
    Cubre el subconjunto de las diapositivas: aritmética, inmediatos, shifts, lw/sw, saltos, slt*, jal/jr, lui/ori,
    pseudoinstrucciones (li, la, move, blt, bgt, ble, bge) y syscalls 1 (print int), 4 (print string), 10 (exit).
    API: MIPS.assemble(texto) -> programa; MIPS.run(programa, opciones) -> {trace, regs, mem, out, error}
@@ -404,9 +404,46 @@ table.tv td.ok{border-color:var(--ok);background:var(--okp)}table.tv td.bad{bord
     return ins.text;
   }
 
-  var MIPS = { assemble: assemble, run: run, encode: encode, disassemble: disassemble, decode: decode, explain: explain, mnemonico: mnemonico, MNEMONICOS: MNEMONICOS, regNum: regNum, regName: regName,
-    toHex: toHex, bits: bits, REG_NAMES: REG_NAMES, TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT };
-  if (typeof module !== "undefined" && module.exports) module.exports = MIPS; else root.MIPS = MIPS;
+  // ---------------------------------------------------------------- dependencias de datos (para el visualizador de pipeline)
+  // Qué registros lee y escribe cada instrucción y si es un load (su dato sale de MEM).
+  function dependencias(ins, labels) {
+    var d = decode(ins, labels), R = regName, lee = [], esc = null, esLoad = false, esStore = false;
+    switch (d.op) {
+      case "lw": lee = [R(d.rs)]; esc = R(d.rt); esLoad = true; break;
+      case "sw": lee = [R(d.rs), R(d.rt)]; esStore = true; break;
+      case "beq": case "bne": lee = [R(d.rs), R(d.rt)]; break;
+      case "blt": case "bgt": case "ble": case "bge": lee = [R(d.rs), R(d.rt)]; break;
+      case "j": case "b": case "nop": case "syscall": break;
+      case "jal": esc = "$ra"; break;
+      case "jr": lee = [R(d.rs)]; break;
+      case "sll": case "srl": case "sra": lee = [R(d.rt)]; esc = R(d.rd); break;
+      case "lui": case "li": case "la": esc = R(d.rt); break;
+      case "move": lee = [R(d.rs)]; esc = R(d.rd); break;
+      default:
+        if (d.kind === "R" || d.op === "mul") { lee = [R(d.rs), R(d.rt)]; esc = R(d.rd); }
+        else if (d.kind === "I") { lee = [R(d.rs)]; esc = R(d.rt); }
+    }
+    lee = lee.filter(function (r) { return r !== "$zero"; });
+    if (esc === "$zero") esc = null;
+    return { lee: lee, esc: esc, esLoad: esLoad, esStore: esStore, op: d.op };
+  }
+
+  // ---------------------------------------------------------------- contrato de backend (ver SKILL.md de material-didactico-interactivo)
+  function estadoInicial() { var r = new Array(32); for (var i = 0; i < 32; i++) r[i] = 0; r[28] = GP_INIT; r[29] = SP_INIT; return r; }
+  function regFijo(i) { return i === 0; }                     // $zero no se puede escribir ni editar
+
+  var MIPS = {
+    // obligatorio
+    id: "mips", nombre: "MIPS", assemble: assemble, run: run, explain: explain, mnemonico: mnemonico,
+    regNames: REG_NAMES.map(function (n) { return "$" + n; }), regName: regName, regNum: regNum, regFijo: regFijo,
+    estadoInicial: estadoInicial, hex: toHex,
+    // opcional
+    encode: encode, dependencias: dependencias,
+    // propio de MIPS (lo usan pruebas y guiones del proyecto)
+    disassemble: disassemble, decode: decode, MNEMONICOS: MNEMONICOS, toHex: toHex, bits: bits, REG_NAMES: REG_NAMES,
+    TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = MIPS; else { root.MIPS = MIPS; root.BACKEND = MIPS; }
 })(typeof window !== "undefined" ? window : this);
 </script>
 <script>// Tema 3 · Misión 1 · El taller de registros (diapositivas 3-10, 15-16, 22-23 del tema)
@@ -554,23 +591,23 @@ TIPOS.calcula=function(ej,cont,onRes,onNext){var intentos=0,card=h("div",{class:
    else{fallo();var f=feedback(card,false,intentos>=2&&ej.pista?ej.pista:"Vuelve a intentarlo.",null);setTimeout(function(){f.remove()},2500)}}};
 
 // predice: traza con predicción del registro (o de la posición de memoria) que cambia en cada paso
-TIPOS.predice=function(ej,cont,onRes,onNext){var prog=MIPS.assemble(ej.code);if(prog.errors.length){cont.appendChild(h("div",{class:"card"},["Error en el ejercicio: "+prog.errors.join("; ")]));return}
- var res=MIPS.run(prog,{regs:ej.regs||{},mem:ej.mem||{},fullRegs:true}),pasos=res.trace.filter(function(t){return Object.keys(t.chg).length||t.mem||t.out});
+TIPOS.predice=function(ej,cont,onRes,onNext){var prog=BACKEND.assemble(ej.code);if(prog.errors.length){cont.appendChild(h("div",{class:"card"},["Error en el ejercicio: "+prog.errors.join("; ")]));return}
+ var res=BACKEND.run(prog,{regs:ej.regs||{},mem:ej.mem||{},fullRegs:true}),pasos=res.trace.filter(function(t){return Object.keys(t.chg).length||t.mem||t.out});
  if(ej.pasos)pasos=pasos.slice(0,ej.pasos);
  var card=h("div",{class:"card"});cont.appendChild(card);card.appendChild(h("span",{class:"tag"},["PREDICE · paso a paso"]));
  if(ej.q)card.appendChild(h("p",{html:md(ej.q)}));
  var regsNow=Object.assign({},ej.regs||{}),memNow=Object.assign({},ej.mem||{}),codeBox=h("div"),regBox=h("div",{class:"regs"}),memBox=h("div",{class:"regs"}),preg=h("div");
  card.appendChild(codeBox);card.appendChild(regBox);if(Object.keys(memNow).length||pasos.some(function(t){return t.mem}))card.appendChild(memBox);card.appendChild(preg);
  var i=0,aciertosTotal=0,fallosTotal=0,ultimo=null,ultimoMem=null;
- function fmtVal(v){v=v|0;return (v>=65536||v<=-65536)&&ej.hex!==false?MIPS.toHex(v):String(v)}
+ function fmtVal(v){v=v|0;return (v>=65536||v<=-65536)&&ej.hex!==false?BACKEND.hex(v):String(v)}
  function parseVal(s){s=s.trim().toLowerCase().replace(/\s+/g,"");if(/^-?0x[0-9a-f]+$/.test(s))return parseInt(s,16)|0;if(/^-?\d+$/.test(s))return parseInt(s,10)|0;return NaN}
  function regsVista(ch){regBox.innerHTML="";var lista=ej.ver||Object.keys(regsNow);lista.forEach(function(r){regBox.appendChild(h("div",{class:ch&&r in ch?"ch":""},[h("small",{},[r]),fmtVal(r in regsNow?regsNow[r]:0)]))});
-   memBox.innerHTML="";Object.keys(memNow).map(Number).sort(function(a,b){return a-b}).forEach(function(a){memBox.appendChild(h("div",{class:ultimoMem===a?"ch":""},[h("small",{},["mem["+(ej.memHex?MIPS.toHex(a):a)+"]"]),fmtVal(memNow[a])]))})}
+   memBox.innerHTML="";Object.keys(memNow).map(Number).sort(function(a,b){return a-b}).forEach(function(a){memBox.appendChild(h("div",{class:ultimoMem===a?"ch":""},[h("small",{},["mem["+(ej.memHex?BACKEND.hex(a):a)+"]"]),fmtVal(memNow[a])]))})}
  function avanzar(t){ultimo=t.chg;ultimoMem=t.mem?t.mem.addr:null;Object.assign(regsNow,t.chg);if(t.mem)memNow[t.mem.addr]=t.mem.val;i++;mostrar()}
  function mostrar(){if(i>=pasos.length){preg.innerHTML="";var ok=fallosTotal===0;var p=ok?acierto(1):(aciertosTotal>fallosTotal?acierto(2):(fallo(),0));feedback(preg,true,"Traza terminada: "+aciertosTotal+" aciertos, "+fallosTotal+" fallos.",ej.exp,p);onRes(true);preg.appendChild(h("button",{class:"btn",on:{click:onNext}},["Siguiente"]));codeBox.innerHTML=fmtCode(ej.code,-1);regsVista(ultimo);return}
    var t=pasos[i];codeBox.innerHTML=fmtCode(ej.code,t.line);regsVista(ultimo);preg.innerHTML="";
    var reg=Object.keys(t.chg)[0],esperado,etiqueta;
-   if(reg){esperado=t.chg[reg];etiqueta=reg}else if(t.mem){esperado=t.mem.val;etiqueta="mem["+(ej.memHex?MIPS.toHex(t.mem.addr):t.mem.addr)+"]"}
+   if(reg){esperado=t.chg[reg];etiqueta=reg}else if(t.mem){esperado=t.mem.val;etiqueta="mem["+(ej.memHex?BACKEND.hex(t.mem.addr):t.mem.addr)+"]"}
    if(!reg&&!t.mem){preg.appendChild(h("p",{html:"Esta instrucción imprime: <code>"+md(t.out)+"</code>"}));preg.appendChild(h("button",{class:"btn",on:{click:function(){avanzar(t)}}},["Siguiente paso"]));return}
    preg.appendChild(h("p",{html:reg?"Se ejecuta la línea resaltada. ¿Qué valor tendrá <code>"+reg+"</code>?":"Se ejecuta la línea resaltada (un <code>sw</code>). ¿Qué valor queda en <code>"+etiqueta+"</code>?"}));
    var inp=h("input",{class:"num",type:"text",inputmode:"text",placeholder:etiqueta+" = ?",autocomplete:"off",autocapitalize:"off"});preg.appendChild(inp);var intentos=0,fin=false;
@@ -591,9 +628,9 @@ TIPOS.construye=function(ej,cont,onRes,onNext){var card=h("div",{class:"card"});
  function envolver(cuerpo){return (ej.pre?ej.pre+"\n":"")+cuerpo+(ej.post?"\n"+ej.post:"")}
  if(ej.pre)card.insertBefore(h("div",{html:"<p class='mut'>Este código ya está escrito (llama a lo que construyes):</p>"+fmtCode(ej.pre)}),progBox);
  function comprobar(){if(fin||!usadas.length)return;intentos++;fbBox.innerHTML="";var src=envolver(usadas.map(function(i){return todas[i]}).join("\n"));
-   var p=MIPS.assemble(src);if(p.errors.length){fallo();feedback(fbBox,false,"No ensambla: "+p.errors[0],null);return}
-   var ref=MIPS.assemble(envolver(ej.ref)),casos=ej.casos||[{}],malos=[];
-   casos.forEach(function(c){var regs=c.regs||c,mem=c.mem||{};var a=MIPS.run(p,{regs:regs,mem:mem}),b=MIPS.run(ref,{regs:regs,mem:mem});
+   var p=BACKEND.assemble(src);if(p.errors.length){fallo();feedback(fbBox,false,"No ensambla: "+p.errors[0],null);return}
+   var ref=BACKEND.assemble(envolver(ej.ref)),casos=ej.casos||[{}],malos=[];
+   casos.forEach(function(c){var regs=c.regs||c,mem=c.mem||{};var a=BACKEND.run(p,{regs:regs,mem:mem}),b=BACKEND.run(ref,{regs:regs,mem:mem});
      if(a.error){malos.push("Error: "+a.error);return}
      (ej.salida||[]).forEach(function(r){if(a.regs[r]!==b.regs[r])malos.push("Con "+JSON.stringify(regs)+" tu "+r+" = "+a.regs[r]+" y debía ser "+b.regs[r])});
      (ej.salidaMem||[]).forEach(function(ad){if((a.mem[ad]||0)!==(b.mem[ad]||0))malos.push("Memoria["+ad+"] = "+(a.mem[ad]||0)+" y debía ser "+(b.mem[ad]||0))});
@@ -603,7 +640,7 @@ TIPOS.construye=function(ej,cont,onRes,onNext){var card=h("div",{class:"card"});
  pintar()};
 
 // ensambla: rellenar los campos del código máquina
-TIPOS.ensambla=function(ej,cont,onRes,onNext){var enc=MIPS.encode(ej.instr),card=h("div",{class:"card"});cont.appendChild(card);card.appendChild(h("span",{class:"tag"},["ENSAMBLA A MANO"]));
+TIPOS.ensambla=function(ej,cont,onRes,onNext){var enc=BACKEND.encode(ej.instr),card=h("div",{class:"card"});cont.appendChild(card);card.appendChild(h("span",{class:"tag"},["ENSAMBLA A MANO"]));
  card.appendChild(h("p",{html:md(ej.q||"Rellena los campos (en decimal) del código máquina de:")}));card.appendChild(h("div",{html:fmtCode(ej.instr)}));
  var inputs={},grid=h("div",{class:"ops c3"});enc.campos.forEach(function(c){var inp=h("input",{class:"num",type:"text",inputmode:"numeric",placeholder:c.nombre,style:"margin:0;font-size:17px"});inputs[c.nombre]=inp;grid.appendChild(h("div",{},[h("small",{class:"mut"},[c.nombre+" ("+c.bits.length+" b)"]),inp]))});card.appendChild(grid);
  var intentos=0,fin=false,btn=h("button",{class:"btn",on:{click:comprobar}},["Comprobar"]);card.appendChild(btn);var fb=h("div");card.appendChild(fb);

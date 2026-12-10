@@ -65,7 +65,7 @@ td.cur{outline:3px solid var(--acc)}
   <p class="mut">Reglas de clase: el banco de registros escribe en la primera mitad del ciclo y lee en la segunda. Sin forwarding, el consumidor espera en ID al WB del productor. Con forwarding, el resultado de la ALU se adelanta de EX a EX (0 paradas) y el de un <code>lw</code> sale de MEM (<b>load-use</b>: 1 parada). Los saltos no generan paradas aquí (se estudian aparte).</p>
 </section>
 </main>
-<script>/* Simulador MIPS mínimo para el material del Tema 3 (sin dependencias; Node y navegador).
+<script>/* Backend MIPS para material-didactico-interactivo (cumple el contrato BACKEND). Simulador MIPS mínimo para el material del Tema 3 (sin dependencias; Node y navegador).
    Cubre el subconjunto de las diapositivas: aritmética, inmediatos, shifts, lw/sw, saltos, slt*, jal/jr, lui/ori,
    pseudoinstrucciones (li, la, move, blt, bgt, ble, bge) y syscalls 1 (print int), 4 (print string), 10 (exit).
    API: MIPS.assemble(texto) -> programa; MIPS.run(programa, opciones) -> {trace, regs, mem, out, error}
@@ -404,24 +404,10 @@ td.cur{outline:3px solid var(--acc)}
     return ins.text;
   }
 
-  var MIPS = { assemble: assemble, run: run, encode: encode, disassemble: disassemble, decode: decode, explain: explain, mnemonico: mnemonico, MNEMONICOS: MNEMONICOS, regNum: regNum, regName: regName,
-    toHex: toHex, bits: bits, REG_NAMES: REG_NAMES, TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT };
-  if (typeof module !== "undefined" && module.exports) module.exports = MIPS; else root.MIPS = MIPS;
-})(typeof window !== "undefined" ? window : this);
-</script>
-<script>/* Simulador del pipeline MIPS de 5 etapas (IF ID EX MEM WB) para el tema 4. Sin dependencias; Node y navegador (necesita MIPS de mips.js).
-   PIPELINE.simular(texto, {forwarding: bool}) -> {instrs: [{text, regsLee, regEscribe, esLoad, ciclos: {IF, ID, EX, MEM, WB}, stalls, motivo, fwd: [...]}], total, stalls}
-   Reglas (las de clase, Patterson & Hennessy):
-   - Banco de registros: escribe en la primera mitad del ciclo y lee en la segunda → un consumidor puede leer en ID el mismo ciclo en que el productor hace WB.
-   - Sin forwarding: el consumidor espera en ID hasta el ciclo del WB del productor.
-   - Con forwarding: EX→EX y MEM→EX; el resultado de un lw solo está tras MEM → load-use: 1 ciclo de parada.
-   - Saltos: no se modelan paradas de control (se dejan para el bloque de control). */
-(function (root) {
-  "use strict";
-  var MIPS = root.MIPS;
-
-  function operandos(ins, labels) {
-    var d = MIPS.decode(ins, labels), R = MIPS.regName, lee = [], esc = null, esLoad = false, esStore = false;
+  // ---------------------------------------------------------------- dependencias de datos (para el visualizador de pipeline)
+  // Qué registros lee y escribe cada instrucción y si es un load (su dato sale de MEM).
+  function dependencias(ins, labels) {
+    var d = decode(ins, labels), R = regName, lee = [], esc = null, esLoad = false, esStore = false;
     switch (d.op) {
       case "lw": lee = [R(d.rs)]; esc = R(d.rt); esLoad = true; break;
       case "sw": lee = [R(d.rs), R(d.rt)]; esStore = true; break;
@@ -442,9 +428,64 @@ td.cur{outline:3px solid var(--acc)}
     return { lee: lee, esc: esc, esLoad: esLoad, esStore: esStore, op: d.op };
   }
 
+  // ---------------------------------------------------------------- contrato de backend (ver SKILL.md de material-didactico-interactivo)
+  function estadoInicial() { var r = new Array(32); for (var i = 0; i < 32; i++) r[i] = 0; r[28] = GP_INIT; r[29] = SP_INIT; return r; }
+  function regFijo(i) { return i === 0; }                     // $zero no se puede escribir ni editar
+
+  var MIPS = {
+    // obligatorio
+    id: "mips", nombre: "MIPS", assemble: assemble, run: run, explain: explain, mnemonico: mnemonico,
+    regNames: REG_NAMES.map(function (n) { return "$" + n; }), regName: regName, regNum: regNum, regFijo: regFijo,
+    estadoInicial: estadoInicial, hex: toHex,
+    // opcional
+    encode: encode, dependencias: dependencias,
+    // propio de MIPS (lo usan pruebas y guiones del proyecto)
+    disassemble: disassemble, decode: decode, MNEMONICOS: MNEMONICOS, toHex: toHex, bits: bits, REG_NAMES: REG_NAMES,
+    TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = MIPS; else { root.MIPS = MIPS; root.BACKEND = MIPS; }
+})(typeof window !== "undefined" ? window : this);
+</script>
+<script>// Ejemplos del visualizador de pipeline (backend MIPS). Cada uno: t (título), d (qué mirar), c (código).
+var EJEMPLOS=[
+ {t:"Sin dependencias",d:"Tres instrucciones independientes: una por ciclo, 7 ciclos en total.",c:"add $t0, $t1, $t2\nsub $t3, $t4, $t5\nlw  $t6, 0($t7)"},
+ {t:"add → sub (diap. 76)",d:"Riesgo de datos: sub usa $s0 que calcula add. Quita el forwarding y mira las burbujas.",c:"add $s0, $t0, $t1\nsub $t2, $s0, $t3"},
+ {t:"Load-use (diap. 78)",d:"Ni con forwarding se evita: el dato del lw sale de MEM. Una parada.",c:"lw  $s0, 0($t0)\nsub $t2, $s0, $t3"},
+ {t:"A = B + E; C = B + F (diap. 79)",d:"Código original: 13 ciclos con forwarding. Reordena el tercer lw (ponlo antes del primer add) y vuelve a simular: 11.",c:"lw  $t1, 0($t0)\nlw  $t2, 4($t0)\nadd $t3, $t1, $t2\nsw  $t3, 12($t0)\nlw  $t4, 8($t0)\nadd $t5, $t1, $t4\nsw  $t5, 16($t0)"},
+ {t:"Reordenado (diap. 79)",d:"Mismas instrucciones, otro orden: sin paradas.",c:"lw  $t1, 0($t0)\nlw  $t2, 4($t0)\nlw  $t4, 8($t0)\nadd $t3, $t1, $t2\nsw  $t3, 12($t0)\nadd $t5, $t1, $t4\nsw  $t5, 16($t0)"},
+ {t:"Ejercicio I1-I8 (diap. 80-81)",d:"Sin forwarding: 19 ciclos (7 paradas). Con bypass: 13 (1 parada). Mira qué instrucción espera a cuál.",c:"label: lw  $s1, 0($s0)\nlw  $s2, 4($s0)\nadd $s3, $s1, $s2\nadd $s4, $s1, $s3\nlw  $s5, 8($s0)\nadd $s6, $s3, $s4\nsw  $s6, 12($s0)\nbeq $s4, $s5, label"},
+ {t:"Cadena de dependencias",d:"Cada instrucción usa la anterior. Con forwarding va sin paradas; sin él, cada una espera 2.",c:"add $t1, $t0, $t0\nadd $t2, $t1, $t1\nadd $t3, $t2, $t2\nadd $t4, $t3, $t3"},
+ {t:"Programa en blanco",d:"Escribe tu código (una instrucción por línea; etiquetas con dos puntos; # comentarios).",c:"# tu código\nlw  $t0, 0($s0)\nadd $t1, $t0, $t0\nsw  $t1, 4($s0)"}
+];
+</script>
+<script>/* Simulador del pipeline MIPS de 5 etapas (IF ID EX MEM WB) para el tema 4. Sin dependencias; Node y navegador. Genérico: necesita un backend con assemble() y dependencias().
+   PIPELINE.simular(texto, {forwarding: bool}) -> {instrs: [{text, regsLee, regEscribe, esLoad, ciclos: {IF, ID, EX, MEM, WB}, stalls, motivo, fwd: [...]}], total, stalls}
+   Reglas (las de clase, Patterson & Hennessy):
+   - Banco de registros: escribe en la primera mitad del ciclo y lee en la segunda → un consumidor puede leer en ID el mismo ciclo en que el productor hace WB.
+   - Sin forwarding: el consumidor espera en ID hasta el ciclo del WB del productor.
+   - Con forwarding: EX→EX y MEM→EX; el resultado de un lw solo está tras MEM → load-use: 1 ciclo de parada.
+   - Saltos: no se modelan paradas de control (se dejan para el bloque de control). */
+(function (root) {
+  "use strict";
+  // Backend: el cargado en la página (window.BACKEND) o, en Node, el que se pase con PIPELINE.usar(); si no, se busca el de MIPS.
+  var B = root.BACKEND || null;
+  function backend() {
+    if (B) return B;
+    if (typeof require === "function") {
+      var path = require("path"), cand = [path.join(__dirname, "..", "..", "backends", "mips", "mips.js"), path.join(__dirname, "..", "mips", "mips.js")];
+      for (var i = 0; i < cand.length; i++) { try { B = require(cand[i]); return B; } catch (e) { } }
+    }
+    throw new Error("No hay backend: carga uno (window.BACKEND) o usa PIPELINE.usar(backend)");
+  }
+  function operandos(ins, labels) {
+    if (!backend().dependencias) throw new Error("El backend " + backend().id + " no implementa dependencias(): no sirve para el visualizador de pipeline");
+    return backend().dependencias(ins, labels);
+  }
+
+
   function simular(texto, opt) {
     opt = opt || {}; var fwd = !!opt.forwarding;
-    var asm = MIPS.assemble(texto);
+    var asm = backend().assemble(texto);
     if (asm.errors.length) return { error: asm.errors.join("; "), instrs: [], total: 0, stalls: 0 };
     var instrs = asm.instrs.map(function (ins, i) { var o = operandos(ins, asm.labels); return { i: i, text: ins.text, lee: o.lee, esc: o.esc, esLoad: o.esLoad, esStore: o.esStore, op: o.op, fwd: [], stalls: 0, motivo: "" }; });
     var totalStalls = 0;
@@ -494,7 +535,7 @@ td.cur{outline:3px solid var(--acc)}
     return filas;
   }
 
-  var PIPELINE = { simular: simular, tabla: tabla, operandos: operandos };
+  var PIPELINE = { simular: simular, tabla: tabla, operandos: operandos, usar: function (b) { B = b; return PIPELINE; } };
   if (typeof module !== "undefined" && module.exports) module.exports = PIPELINE; else root.PIPELINE = PIPELINE;
 })(typeof window !== "undefined" ? window : this);
 </script>
@@ -502,16 +543,6 @@ td.cur{outline:3px solid var(--acc)}
 (function(){
 "use strict";
 var $=function(s){return document.querySelector(s)};
-var EJEMPLOS=[
- {t:"Sin dependencias",d:"Tres instrucciones independientes: una por ciclo, 7 ciclos en total.",c:"add $t0, $t1, $t2\nsub $t3, $t4, $t5\nlw  $t6, 0($t7)"},
- {t:"add → sub (diap. 76)",d:"Riesgo de datos: sub usa $s0 que calcula add. Quita el forwarding y mira las burbujas.",c:"add $s0, $t0, $t1\nsub $t2, $s0, $t3"},
- {t:"Load-use (diap. 78)",d:"Ni con forwarding se evita: el dato del lw sale de MEM. Una parada.",c:"lw  $s0, 0($t0)\nsub $t2, $s0, $t3"},
- {t:"A = B + E; C = B + F (diap. 79)",d:"Código original: 13 ciclos con forwarding. Reordena el tercer lw (ponlo antes del primer add) y vuelve a simular: 11.",c:"lw  $t1, 0($t0)\nlw  $t2, 4($t0)\nadd $t3, $t1, $t2\nsw  $t3, 12($t0)\nlw  $t4, 8($t0)\nadd $t5, $t1, $t4\nsw  $t5, 16($t0)"},
- {t:"Reordenado (diap. 79)",d:"Mismas instrucciones, otro orden: sin paradas.",c:"lw  $t1, 0($t0)\nlw  $t2, 4($t0)\nlw  $t4, 8($t0)\nadd $t3, $t1, $t2\nsw  $t3, 12($t0)\nadd $t5, $t1, $t4\nsw  $t5, 16($t0)"},
- {t:"Ejercicio I1-I8 (diap. 80-81)",d:"Sin forwarding: 19 ciclos (7 paradas). Con bypass: 13 (1 parada). Mira qué instrucción espera a cuál.",c:"label: lw  $s1, 0($s0)\nlw  $s2, 4($s0)\nadd $s3, $s1, $s2\nadd $s4, $s1, $s3\nlw  $s5, 8($s0)\nadd $s6, $s3, $s4\nsw  $s6, 12($s0)\nbeq $s4, $s5, label"},
- {t:"Cadena de dependencias",d:"Cada instrucción usa la anterior. Con forwarding va sin paradas; sin él, cada una espera 2.",c:"add $t1, $t0, $t0\nadd $t2, $t1, $t1\nadd $t3, $t2, $t2\nadd $t4, $t3, $t3"},
- {t:"Programa en blanco",d:"Escribe tu código (una instrucción por línea; etiquetas con dos puntos; # comentarios).",c:"# tu código\nlw  $t0, 0($s0)\nadd $t1, $t0, $t0\nsw  $t1, 4($s0)"}
-];
 function h(tag,attrs,kids){var e=document.createElement(tag);if(attrs)for(var k in attrs){if(k==="on")for(var ev in attrs.on)e.addEventListener(ev,attrs.on[ev]);else if(k==="html")e.innerHTML=attrs[k];else e.setAttribute(k,attrs[k]);}(kids||[]).forEach(function(c){if(c==null)return;e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
 var res=null,colSel=-1;
