@@ -439,6 +439,9 @@ td.cur{outline:3px solid var(--acc)}
     estadoInicial: estadoInicial, hex: toHex,
     // opcional
     encode: encode, dependencias: dependencias,
+    chips: ["$zero", "$v0", "$a0", "$t0", "$s0", "$sp", "$ra", "$gp"],          // opciones por defecto del ejercicio "registro"
+    programaBlanco: "# Escribe aquí tu programa\nli  $t0, 1\nadd $t1, $t0, $t0",
+    ayudaSintaxis: "Etiquetas con dos puntos, comentarios con #. Instrucciones: add sub addu subu and or xor nor slt sltu sll srl sra addi addiu andi ori xori slti sltiu lui lw sw beq bne j jal jr syscall · pseudo: li la move mul blt bgt ble bge nop · directivas: .data .text .word .asciiz .space",
     // propio de MIPS (lo usan pruebas y guiones del proyecto)
     disassemble: disassemble, decode: decode, MNEMONICOS: MNEMONICOS, toHex: toHex, bits: bits, REG_NAMES: REG_NAMES,
     TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT

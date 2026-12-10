@@ -80,7 +80,7 @@ textarea{width:100%;min-height:220px;font:13px/1.5 var(--mono);background:var(--
   <div class="pane" id="pOut"><div class="salida" id="salida"></div></div>
   <div class="pane" id="pEdit"><div id="editor"><textarea id="ta" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
     <div class="ctrl"><button class="btn" id="btnCargar">Cargar este código</button><button class="btn sec hidden" id="btnCancelar">Cancelar</button><button class="btn sec hidden" id="btnEditar">Editar</button></div>
-    <p class="mut">Etiquetas con dos puntos, comentarios con #. Instrucciones: add sub addi and or slt sltu sll srl sra lw sw beq bne j jal jr lui ori syscall · pseudo: li la move mul blt bgt ble bge nop · .data .text .word .asciiz</p></div></div>
+    <p class="mut" id="ayuda"></p></div></div>
 </section>
 <p class="mut" style="text-align:center">Compartir → Añadir a pantalla de inicio: funciona sin conexión.</p>
 </main>
@@ -459,6 +459,9 @@ textarea{width:100%;min-height:220px;font:13px/1.5 var(--mono);background:var(--
     estadoInicial: estadoInicial, hex: toHex,
     // opcional
     encode: encode, dependencias: dependencias,
+    chips: ["$zero", "$v0", "$a0", "$t0", "$s0", "$sp", "$ra", "$gp"],          // opciones por defecto del ejercicio "registro"
+    programaBlanco: "# Escribe aquí tu programa\nli  $t0, 1\nadd $t1, $t0, $t0",
+    ayudaSintaxis: "Etiquetas con dos puntos, comentarios con #. Instrucciones: add sub addu subu and or xor nor slt sltu sll srl sra addi addiu andi ori xori slti sltiu lui lw sw beq bne j jal jr syscall · pseudo: li la move mul blt bgt ble bge nop · directivas: .data .text .word .asciiz .space",
     // propio de MIPS (lo usan pruebas y guiones del proyecto)
     disassemble: disassemble, decode: decode, MNEMONICOS: MNEMONICOS, toHex: toHex, bits: bits, REG_NAMES: REG_NAMES,
     TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT
@@ -571,7 +574,8 @@ $("#btnEditar").addEventListener("click",function(){if(MOVIL)return;$("#editor")
 $("#btnCancelar").addEventListener("click",function(){if(MOVIL)return;$("#editor").classList.add("hidden");$("#vista").classList.remove("hidden")});
 $("#btnCargar").addEventListener("click",function(){src=$("#ta").value;if(!MOVIL){$("#editor").classList.add("hidden");$("#vista").classList.remove("hidden")}verLista=[];ejecutar();if(MOVIL){var t=$(".tabs button");if(t&&t.click)t.click();if(typeof window.scrollTo==="function")window.scrollTo(0,0)}});
 $("#btnMem").addEventListener("click",function(){var a=parseVal($("#memA").value),v=parseVal($("#memV").value);if(isNaN(a)||isNaN(v)||(a&3)){$("#err").textContent="Memoria: la dirección debe ser múltiplo de 4 y el valor numérico (decimal o 0x…).";$("#err").classList.remove("hidden");return}memIni[a]=v;$("#memA").value="";$("#memV").value="";ejecutar()});
-$("#sel").addEventListener("change",function(){clearInterval(timer);timer=null;var v=this.value;if(v==="nuevo")cargar({titulo:"Programa en blanco",desc:"Escribe tu código con **Editar**. Los registros empiezan a 0 (salvo `$sp` y `$gp`).",code:"# Escribe aquí tu programa\nli  $t0, 1\nadd $t1, $t0, $t0"},undefined);else cargar(PROGRAMAS[v|0])});
+$("#sel").addEventListener("change",function(){clearInterval(timer);timer=null;var v=this.value;if(v==="nuevo")cargar({titulo:"Programa en blanco",desc:"Escribe tu código con **Editar**. Los registros empiezan a 0 (salvo `$sp` y `$gp`).",code:BACKEND.programaBlanco||""},undefined);else cargar(PROGRAMAS[v|0])});
+var ay=$("#ayuda");if(ay)ay.textContent=BACKEND.ayudaSintaxis||"";
 llenarSelector();cargar(PROGRAMAS[0]);
 })();</script>
 <script>

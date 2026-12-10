@@ -439,6 +439,9 @@ table.tv td.ok{border-color:var(--ok);background:var(--okp)}table.tv td.bad{bord
     estadoInicial: estadoInicial, hex: toHex,
     // opcional
     encode: encode, dependencias: dependencias,
+    chips: ["$zero", "$v0", "$a0", "$t0", "$s0", "$sp", "$ra", "$gp"],          // opciones por defecto del ejercicio "registro"
+    programaBlanco: "# Escribe aquí tu programa\nli  $t0, 1\nadd $t1, $t0, $t0",
+    ayudaSintaxis: "Etiquetas con dos puntos, comentarios con #. Instrucciones: add sub addu subu and or xor nor slt sltu sll srl sra addi addiu andi ori xori slti sltiu lui lw sw beq bne j jal jr syscall · pseudo: li la move mul blt bgt ble bge nop · directivas: .data .text .word .asciiz .space",
     // propio de MIPS (lo usan pruebas y guiones del proyecto)
     disassemble: disassemble, decode: decode, MNEMONICOS: MNEMONICOS, toHex: toHex, bits: bits, REG_NAMES: REG_NAMES,
     TEXT_BASE: TEXT_BASE, DATA_BASE: DATA_BASE, GP_INIT: GP_INIT, SP_INIT: SP_INIT
@@ -565,7 +568,7 @@ TIPOS.quiz=function(ej,cont,onRes,onNext){var intentos=0,card=h("div",{class:"ca
    else{b.classList.add("bad");b.disabled=true;fallo();feedback(card,false,ej.pista||"Prueba otra.",null)}});grid.appendChild(b)})};
 
 // registro: elegir un registro entre chips
-TIPOS.registro=function(ej,cont,onRes,onNext){ej=Object.assign({},ej,{t:"quiz",mono:true,ops:ej.ops||["$zero","$v0","$a0","$t0","$s0","$sp","$ra","$gp"],ok:(ej.ops||["$zero","$v0","$a0","$t0","$s0","$sp","$ra","$gp"]).indexOf(ej.okr),fijo:true});TIPOS.quiz(ej,cont,onRes,onNext)};
+TIPOS.registro=function(ej,cont,onRes,onNext){ej=Object.assign({},ej,{t:"quiz",mono:true,ops:ej.ops||BACKEND.chips,ok:(ej.ops||BACKEND.chips).indexOf(ej.okr),fijo:true});TIPOS.quiz(ej,cont,onRes,onNext)};
 
 // calcula: respuesta numérica
 TIPOS.calcula=function(ej,cont,onRes,onNext){var intentos=0,card=h("div",{class:"card"});cont.appendChild(card);
@@ -597,7 +600,7 @@ TIPOS.predice=function(ej,cont,onRes,onNext){var prog=BACKEND.assemble(ej.code);
    var reg=Object.keys(t.chg)[0],esperado,etiqueta;
    if(reg){esperado=t.chg[reg];etiqueta=reg}else if(t.mem){esperado=t.mem.val;etiqueta="mem["+(ej.memHex?BACKEND.hex(t.mem.addr):t.mem.addr)+"]"}
    if(!reg&&!t.mem){preg.appendChild(h("p",{html:"Esta instrucción imprime: <code>"+md(t.out)+"</code>"}));preg.appendChild(h("button",{class:"btn",on:{click:function(){avanzar(t)}}},["Siguiente paso"]));return}
-   preg.appendChild(h("p",{html:reg?"Se ejecuta la línea resaltada. ¿Qué valor tendrá <code>"+reg+"</code>?":"Se ejecuta la línea resaltada (un <code>sw</code>). ¿Qué valor queda en <code>"+etiqueta+"</code>?"}));
+   preg.appendChild(h("p",{html:reg?"Se ejecuta la línea resaltada. ¿Qué valor tendrá <code>"+reg+"</code>?":"Se ejecuta la línea resaltada (escribe en memoria). ¿Qué valor queda en <code>"+etiqueta+"</code>?"}));
    var inp=h("input",{class:"num",type:"text",inputmode:"text",placeholder:etiqueta+" = ?",autocomplete:"off",autocapitalize:"off"});preg.appendChild(inp);var intentos=0,fin=false;
    var btn=h("button",{class:"btn",on:{click:comprobar}},["Comprobar"]);preg.appendChild(btn);inp.focus();inp.addEventListener("keydown",function(e){if(e.key==="Enter")comprobar()});
    function comprobar(){if(fin)return;var v=parseVal(inp.value);if(isNaN(v))return;intentos++;
